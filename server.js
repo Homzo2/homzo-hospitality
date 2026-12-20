@@ -665,10 +665,10 @@ async function sendWhatsAppHelper(to, message) {
   return true;
 }
 
-// Email Sender helper supporting Resend Official Verified Domain (@homzo.co.in - 3,000 Free/Month), Zoho SMTP & Simulation
+// Email Sender helper supporting Zoho SMTP (Primary), Resend Verified Domain (Fallback) & Simulation
 async function sendMailHelper(to, subject, text, html, customFrom) {
   recordNotification('email', to, `Subject: ${subject}\n\n${text}`);
-  const defaultFrom = process.env.RESEND_FROM || process.env.SMTP_FROM || 'HOMZO Support <support@homzo.co.in>';
+  const defaultFrom = process.env.SMTP_FROM || process.env.RESEND_FROM || 'HOMZO Support <support@homzo.co.in>';
   const cleanFrom = (customFrom || defaultFrom).replace(/"/g, '');
   const mailOptions = {
     from: customFrom || defaultFrom,
@@ -678,7 +678,19 @@ async function sendMailHelper(to, subject, text, html, customFrom) {
     html: html || text.replace(/\n/g, '<br>')
   };
 
-  // 1. Resend Verified Domain (@homzo.co.in — 100% Free, No Zoho Upgrade Needed)
+  // 1. Standard SMTP Transporter — Zoho Mail (Primary so all sent emails stay in Zoho)
+  const hasConfig = process.env.SMTP_USER && process.env.SMTP_PASS && process.env.SMTP_USER !== 'your_email@gmail.com';
+  if (hasConfig) {
+    try {
+      const info = await transporter.sendMail(mailOptions);
+      console.log(`[ZOHO SMTP EMAIL SENT] Message ID: ${info.messageId} | From: ${mailOptions.from} -> To: ${to}`);
+      return true;
+    } catch (err) {
+      console.error(`[ZOHO SMTP ERROR] Failed to send email to ${to}:`, err.message);
+    }
+  }
+
+  // 2. Resend Verified Domain (@homzo.co.in — Fallback if Zoho SMTP is unavailable or fails)
   if (process.env.RESEND_API_KEY) {
     try {
       const res = await fetch('https://api.resend.com/emails', {
@@ -703,18 +715,6 @@ async function sendMailHelper(to, subject, text, html, customFrom) {
       console.error(`[RESEND ERROR] Failed response:`, data);
     } catch (err) {
       console.error(`[RESEND EXCEPTION] Failed to send email via Resend:`, err.message);
-    }
-  }
-
-  // 2. Standard SMTP Transporter (Nodemailer Fallback)
-  const hasConfig = process.env.SMTP_USER && process.env.SMTP_PASS && process.env.SMTP_USER !== 'your_email@gmail.com';
-  if (hasConfig) {
-    try {
-      const info = await transporter.sendMail(mailOptions);
-      console.log(`[ZOHO SMTP EMAIL SENT] Message ID: ${info.messageId} | From: ${mailOptions.from} -> To: ${to}`);
-      return true;
-    } catch (err) {
-      console.error(`[ZOHO SMTP ERROR] Failed to send email to ${to}:`, err.message);
     }
   }
 
