@@ -280,9 +280,39 @@ async function syncAllGoogleToLocal() {
   console.log('Initial pull complete.');
 }
 
+app.disable('x-powered-by');
 app.use(cors());
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  next();
+});
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ limit: '25mb', extended: true }));
+
+// Lightweight in-memory rate limiter for auth & OTP endpoints
+const authRateBuckets = new Map();
+function createRateLimiter(windowMs, maxRequests, label) {
+  return (req, res, next) => {
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+    const key = `${label}:${ip}`;
+    const now = Date.now();
+    let bucket = authRateBuckets.get(key);
+    if (!bucket || now > bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      authRateBuckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    if (bucket.count > maxRequests) {
+      return res.status(429).json({ error: 'Too many requests. Please wait a few minutes and try again.' });
+    }
+    next();
+  };
+}
+const loginRateLimiter = createRateLimiter(15 * 60 * 1000, 30, 'login');
+const otpRateLimiter = createRateLimiter(15 * 60 * 1000, 10, 'otp');
 
 // Redirects to correct HTML files
 app.get('/admin_console', (req, res) => {
@@ -295,21 +325,21 @@ app.get('/partner', (req, res) => {
   res.redirect('/management_console/partner.html');
 });
 
-// WhatsApp Web QR & Gateway Routes
+// WhatsApp Web QR & Gateway Routes (Super Admin protected)
 app.get('/whatsapp-qr', (req, res) => {
   res.sendFile(path.join(__dirname, 'customer_web', 'whatsapp-qr.html'));
 });
 
-app.get('/api/whatsapp/status', (req, res) => {
+app.get('/api/whatsapp/status', authenticateToken, requireRole('super_admin'), (req, res) => {
   res.json(getWhatsAppStatus());
 });
 
-app.post('/api/whatsapp/reset', async (req, res) => {
+app.post('/api/whatsapp/reset', authenticateToken, requireRole('super_admin'), async (req, res) => {
   const result = await resetWhatsAppSession();
   res.json(result);
 });
 
-app.post('/api/whatsapp/test-send', async (req, res) => {
+app.post('/api/whatsapp/test-send', authenticateToken, requireRole('super_admin'), async (req, res) => {
   const { phone, message } = req.body;
   const result = await sendWhatsAppMessage(phone, message || 'Hello from Homzo WhatsApp Gateway! 🏨');
   res.json(result);
@@ -323,14 +353,63 @@ app.get(['/ping', '/health', '/api/ping', '/api/health'], (req, res) => {
 app.use('/', express.static(path.join(__dirname, 'customer_web')));
 app.use('/admin_console', express.static(path.join(__dirname, 'admin_console')));
 app.use('/management_console', express.static(path.join(__dirname, 'management_console')));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-// Test endpoint to retrieve simulated notification history
-app.get('/api/test/notifications', (req, res) => {
+// Protect uploaded KYC documents, employee docs, and resumes from public access.
+// Only files explicitly referenced as public property photos (cover/gallery/room photos) are served publicly.
+app.use('/uploads', (req, res, next) => {
+  const relPath = String(req.path || '').replace(/\\/g, '/');
+  const fullRequestedPath = `/uploads${relPath}`;
+
+  if (relPath.startsWith('/partner_docs/')) {
+    const properties = readExcelDb(propertiesDbPath);
+    const isPublicPropertyPhoto = properties.some(prop => {
+      if (String(prop.Image || '') === fullRequestedPath) return true;
+      if (String(prop.Property_Photos || '').includes(fullRequestedPath)) return true;
+      if (String(prop.Room_Categories || '').includes(fullRequestedPath)) return true;
+      return false;
+    });
+    if (isPublicPropertyPhoto) return next();
+  }
+
+  return authenticateToken(req, res, () => {
+    const roleLower = String(req.user.role || '').toLowerCase();
+    const emailLower = String(req.user.email || '').toLowerCase();
+    const isAdmin = roleLower === 'super_admin' || roleLower === 'ceo' || emailLower === 'rishabh@homzo.co.in' || emailLower === 'admin@homzo.in';
+
+    if (isAdmin) return next();
+
+    // Partners may only view their own KYC documents, avatar, or assigned property documents
+    if (roleLower === 'partner' && relPath.startsWith('/partner_docs/')) {
+      const partners = readExcelDb(partnersDbPath);
+      const partner = partners.find(p => p.ID === req.user.partnerId || String(p.Email || '').toLowerCase() === emailLower);
+      if (partner) {
+        const ownedFields = [
+          partner.Avatar, partner.Aadhaar_Doc, partner.PAN_Doc,
+          partner.GST_Doc, partner.Cheque_Doc, partner.Address_Proof_Doc
+        ].filter(Boolean);
+        if (ownedFields.includes(fullRequestedPath)) return next();
+
+        const assignedIds = String(partner.Assigned_Properties || '').split(',').map(x => x.trim()).filter(Boolean);
+        if (assignedIds.length > 0) {
+          const properties = readExcelDb(propertiesDbPath);
+          const ownsPropDoc = properties
+            .filter(prop => assignedIds.includes(String(prop.ID)))
+            .some(prop => Object.values(prop).some(v => String(v || '').includes(fullRequestedPath)));
+          if (ownsPropDoc) return next();
+        }
+      }
+    }
+
+    return res.status(403).json({ error: 'Access denied: You are not authorized to view this document.' });
+  });
+}, express.static(path.join(__dirname, 'uploads')));
+
+// Test endpoint to retrieve simulated notification history (Super Admin only)
+app.get('/api/test/notifications', authenticateToken, requireRole('super_admin'), (req, res) => {
   res.json(sentNotificationsHistory);
 });
 
-app.get('/api/debug-files', (req, res) => {
+app.get('/api/debug-files', authenticateToken, requireRole('super_admin'), (req, res) => {
   try {
     const rootFiles = fs.readdirSync(__dirname);
     let customerWebFiles = [];
@@ -970,7 +1049,7 @@ app.get('/api/blogs', (req, res) => {
   }
 });
 
-app.post('/api/blogs', (req, res) => {
+app.post('/api/blogs', authenticateToken, requireRole('super_admin'), (req, res) => {
   try {
     const { type, title, author, badge, description, articleBody, photoUrl, videoUrl, thumbnailUrl } = req.body;
     if (!title || !author) {
@@ -1022,7 +1101,7 @@ app.post('/api/blogs/:id/like', (req, res) => {
   }
 });
 
-app.delete('/api/blogs/:id', (req, res) => {
+app.delete('/api/blogs/:id', authenticateToken, requireRole('super_admin'), (req, res) => {
   try {
     const id = parseInt(req.params.id);
     const blogs = readExcelDb(blogsDbPath) || [];
@@ -1355,7 +1434,7 @@ function runLegacySeedScripts() {
 }
 
 // Customer Registration
-app.post('/api/auth/customer/register', (req, res) => {
+app.post('/api/auth/customer/register', loginRateLimiter, (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
     if (!name || !email || !password || !phone) {
@@ -1393,7 +1472,7 @@ app.post('/api/auth/customer/register', (req, res) => {
 });
 
 // Customer Login
-app.post('/api/auth/customer/login', (req, res) => {
+app.post('/api/auth/customer/login', loginRateLimiter, (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -1430,7 +1509,7 @@ app.post('/api/auth/customer/login', (req, res) => {
 
 // ─── AUTHENTICATION ENDPOINTS ───
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', loginRateLimiter, (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
     return res.status(400).json({ error: 'Email and password are required.' });
@@ -1535,7 +1614,7 @@ app.post('/api/auth/logout', authenticateToken, (req, res) => {
 // In-memory store for OTPs
 const otpStore = new Map();
 
-app.post('/api/auth/forgot-password', async (req, res) => {
+app.post('/api/auth/forgot-password', otpRateLimiter, async (req, res) => {
   const { email, channel } = req.body;
   if (!email) {
     return res.status(400).json({ error: 'Email is required.' });
@@ -1559,9 +1638,10 @@ app.post('/api/auth/forgot-password', async (req, res) => {
     return res.status(404).json({ error: 'No account registered with this email.' });
   }
   
-  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  const otp = crypto.randomInt(100000, 1000000).toString();
   otpStore.set(emailLower, {
     otp,
+    attempts: 0,
     expiresAt: Date.now() + 10 * 60 * 1000 // 10 minutes expiry
   });
   
@@ -1609,7 +1689,7 @@ app.post('/api/auth/forgot-password', async (req, res) => {
   res.json({ success: true, message: successMsg, channel: deliveryMethod });
 });
 
-app.post('/api/auth/reset-password', (req, res) => {
+app.post('/api/auth/reset-password', otpRateLimiter, (req, res) => {
   const { email, otp, newPassword } = req.body;
   if (!email || !otp || !newPassword) {
     return res.status(400).json({ error: 'Email, OTP and new password are required.' });
@@ -1628,6 +1708,11 @@ app.post('/api/auth/reset-password', (req, res) => {
   }
   
   if (otpData.otp !== String(otp).trim()) {
+    otpData.attempts = (otpData.attempts || 0) + 1;
+    if (otpData.attempts >= 5) {
+      otpStore.delete(emailLower);
+      return res.status(429).json({ error: 'Too many invalid OTP attempts. Please request a new OTP.' });
+    }
     return res.status(400).json({ error: 'Incorrect OTP code.' });
   }
   
@@ -1686,7 +1771,7 @@ app.post('/api/auth/change-password', authenticateToken, (req, res) => {
 
   if (userIdx !== -1) {
     const storedPass = users[userIdx].Password;
-    if (storedPass && storedPass !== currentHashed && currentPassword !== storedPass) {
+    if (storedPass && !verifyPassword(currentPassword, storedPass)) {
       return res.status(400).json({ error: 'Incorrect current password.' });
     }
     users[userIdx].Password = newHashed;
@@ -1704,7 +1789,7 @@ app.post('/api/auth/change-password', authenticateToken, (req, res) => {
   if (partnerIndex === -1) {
     return res.status(404).json({ error: 'Account not found.' });
   }
-  if (partners[partnerIndex].Password !== currentHashed) {
+  if (!verifyPassword(currentPassword, partners[partnerIndex].Password)) {
     return res.status(400).json({ error: 'Incorrect current password.' });
   }
   partners[partnerIndex].Password = newHashed;
@@ -1812,6 +1897,35 @@ app.get('/api/auth/session', authenticateToken, (req, res) => {
   res.json({ user: userObj });
 });
 
+// Validate required partner legal identity, bank details, and uploaded KYC proof documents before approval
+function getMissingKycRequirements(partner, relatedProp) {
+  const clean = (val) => String(val || '').trim();
+  const missing = [];
+
+  const aadhaar = clean(partner.Aadhaar);
+  const pan = clean(partner.PAN || (relatedProp ? relatedProp.PAN : ''));
+  const gst = clean(partner.GST || (relatedProp ? relatedProp.GST : ''));
+  const bankAccount = clean(partner.Bank_Account || (relatedProp ? relatedProp.Bank_Account_Number : ''));
+  const bankIfsc = clean(partner.Bank_IFSC || (relatedProp ? relatedProp.Bank_IFSC : ''));
+
+  const aadhaarDoc = clean(partner.Aadhaar_Doc || (relatedProp ? relatedProp.Aadhaar_Doc : ''));
+  const panDoc = clean(partner.PAN_Doc || (relatedProp ? relatedProp.PAN_Doc : ''));
+  const gstDoc = clean(partner.GST_Doc || (relatedProp ? relatedProp.GST_Doc : ''));
+  const chequeDoc = clean(partner.Cheque_Doc || (relatedProp ? relatedProp.Cancelled_Cheque_Doc : ''));
+
+  if (!/^\d{12}$/.test(aadhaar.replace(/\s/g, ''))) missing.push('Valid 12-digit Aadhaar Number');
+  if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(pan.toUpperCase())) missing.push('Valid PAN Number');
+  if (!/^\d{9,18}$/.test(bankAccount)) missing.push('Valid Bank Account Number');
+  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(bankIfsc.toUpperCase())) missing.push('Valid Bank IFSC Code');
+
+  if (!aadhaarDoc) missing.push('Aadhaar Card Document');
+  if (!panDoc) missing.push('PAN Card Document');
+  if (!chequeDoc) missing.push('Cancelled Cheque / Passbook Document');
+  if (gst && !gstDoc) missing.push('GST Certificate Document');
+
+  return missing;
+}
+
 // ─── SUPER ADMIN EXCLUSIVE ENDPOINTS ───
 
 // Get all partner accounts with full KYC & personal details
@@ -1822,6 +1936,7 @@ app.get('/api/super/partners', authenticateToken, requireRole('super_admin'), (r
   res.json(partners.map(p => {
     const assignedProps = String(p.Assigned_Properties || '').split(',').map(x => x.trim()).filter(Boolean);
     const relatedProp = properties.find(prop => assignedProps.includes(String(prop.ID)));
+    const kycMissingItems = getMissingKycRequirements(p, relatedProp);
 
     return {
       id: p.ID,
@@ -1849,6 +1964,8 @@ app.get('/api/super/partners', authenticateToken, requireRole('super_admin'), (r
       chequeDoc: p.Cheque_Doc || (relatedProp ? relatedProp.Cancelled_Cheque_Doc : '') || '',
       addressProofDoc: p.Address_Proof_Doc || (relatedProp ? relatedProp.Ownership_Doc : '') || '',
       verificationStatus: p.Verification_Status || 'pending',
+      kycComplete: kycMissingItems.length === 0,
+      kycMissingItems,
       dateCreated: p.Date_Created
     };
   }));
@@ -1926,7 +2043,23 @@ app.put('/api/super/partners/:id', authenticateToken, requireRole('super_admin')
     }
   }
   if (verificationStatus !== undefined) {
-    partners[idx].Verification_Status = verificationStatus;
+    const normalizedKycStatus = String(verificationStatus).trim().toLowerCase();
+    if (normalizedKycStatus === 'verified' || normalizedKycStatus === 'active') {
+      const properties = readExcelDb(propertiesDbPath);
+      const effectiveAssignedRaw = assignedProperties !== undefined
+        ? (Array.isArray(assignedProperties) ? assignedProperties.join(',') : assignedProperties)
+        : partners[idx].Assigned_Properties;
+      const effectiveAssignedProps = String(effectiveAssignedRaw || '').split(',').map(x => x.trim()).filter(Boolean);
+      const relatedProp = properties.find(prop => effectiveAssignedProps.includes(String(prop.ID)));
+      const missing = getMissingKycRequirements(partners[idx], relatedProp);
+      if (missing.length > 0) {
+        return res.status(400).json({
+          error: `Cannot approve KYC. Missing required legal details/documents: ${missing.join(', ')}.`,
+          missing
+        });
+      }
+    }
+    partners[idx].Verification_Status = normalizedKycStatus;
   }
   if (password) {
     partners[idx].Password = hashPassword(password);
@@ -3667,7 +3800,7 @@ app.post('/api/guests', (req, res) => {
 });
 
 // Get all guests (for Admin Panel)
-app.get('/api/guests', (req, res) => {
+app.get('/api/guests', authenticateToken, requireRole('super_admin'), (req, res) => {
   const rawClients = readExcelDb(clientsDbPath);
   const clientsData = rawClients.filter(c => {
     const nm = String(c.Name || '').toLowerCase();
@@ -3772,7 +3905,7 @@ app.post('/api/admin/bookings/:id/invoice', authenticateToken, requireRole('supe
 
 // ─── PROPERTIES API ───
 
-app.post('/api/properties', (req, res) => {
+app.post('/api/properties', authenticateToken, requireRole('super_admin'), (req, res) => {
   const { name, location, type, price, beds, baths, area, img, latitude, longitude } = req.body;
   if (!name || !price) {
     return res.status(400).json({ error: 'Name and price are required.' });
@@ -4017,7 +4150,7 @@ app.post('/api/inquiries', (req, res) => {
   res.status(201).json({ success: true, message: 'Inquiry saved and confirmation email sent successfully!' });
 });
 
-app.get('/api/inquiries', (req, res) => {
+app.get('/api/inquiries', authenticateToken, requireRole('super_admin'), (req, res) => {
   const inquiriesData = readExcelDb(inquiriesDbPath);
   res.json(inquiriesData.map(i => ({
     id: i.ID,
@@ -4029,7 +4162,7 @@ app.get('/api/inquiries', (req, res) => {
   })));
 });
 
-app.delete('/api/inquiries/:id', (req, res) => {
+app.delete('/api/inquiries/:id', authenticateToken, requireRole('super_admin'), (req, res) => {
   try {
     const rawId = req.params.id;
     const inquiriesData = readExcelDb(inquiriesDbPath);
@@ -4047,7 +4180,7 @@ app.delete('/api/inquiries/:id', (req, res) => {
   }
 });
 
-app.post('/api/inquiries/reply-email', async (req, res) => {
+app.post('/api/inquiries/reply-email', authenticateToken, requireRole('super_admin'), async (req, res) => {
   try {
     const { to, subject, message, recipientName, inquiryId } = req.body;
     if (!to || !subject || !message) {
@@ -4141,7 +4274,7 @@ app.get('/api/reviews', (req, res) => {
 });
 
 // Update review status (Approve review)
-app.put('/api/reviews/:id', (req, res) => {
+app.put('/api/reviews/:id', authenticateToken, requireRole('super_admin'), (req, res) => {
   const id = parseInt(req.params.id);
   const { status } = req.body;
   if (!status) {
@@ -4166,7 +4299,7 @@ app.put('/api/reviews/:id', (req, res) => {
 });
 
 // Update review reply (Admin reply)
-app.put('/api/reviews/:id/reply', (req, res) => {
+app.put('/api/reviews/:id/reply', authenticateToken, requireRole('super_admin'), (req, res) => {
   const id = parseInt(req.params.id);
   const { reply } = req.body;
   if (reply === undefined) {
@@ -4191,7 +4324,7 @@ app.put('/api/reviews/:id/reply', (req, res) => {
 });
 
 // Delete a review
-app.delete('/api/reviews/:id', (req, res) => {
+app.delete('/api/reviews/:id', authenticateToken, requireRole('super_admin'), (req, res) => {
   const id = parseInt(req.params.id);
   const reviewsData = readExcelDb(reviewsDbPath);
   const reviewIndex = reviewsData.findIndex(r => r.ID === id);
@@ -5360,10 +5493,26 @@ app.put('/api/admin/partners/:id/status', authenticateToken, requireRole('super_
     if (idx === -1) {
       return res.status(404).json({ error: 'Partner not found.' });
     }
-    partners[idx].Verification_Status = status;
+    const normalizedStatus = String(status || '').trim().toLowerCase();
+    if (!normalizedStatus) {
+      return res.status(400).json({ error: 'Verification status is required.' });
+    }
+    if (normalizedStatus === 'verified' || normalizedStatus === 'active') {
+      const properties = readExcelDb(propertiesDbPath);
+      const assignedProps = String(partners[idx].Assigned_Properties || '').split(',').map(x => x.trim()).filter(Boolean);
+      const relatedProp = properties.find(prop => assignedProps.includes(String(prop.ID)));
+      const missing = getMissingKycRequirements(partners[idx], relatedProp);
+      if (missing.length > 0) {
+        return res.status(400).json({
+          error: `Cannot approve KYC. Missing required legal details/documents: ${missing.join(', ')}.`,
+          missing
+        });
+      }
+    }
+    partners[idx].Verification_Status = normalizedStatus;
     writeExcelDb(partnersDbPath, 'Partners', partners);
-    logAction(req.user.email, 'super_admin', 'update_partner_status', `Updated partner status to ${status} for ID: ${id}`, req);
-    res.json({ success: true, message: `Partner verification status updated to ${status}.` });
+    logAction(req.user.email, 'super_admin', 'update_partner_status', `Updated partner status to ${normalizedStatus} for ID: ${id}`, req);
+    res.json({ success: true, message: `Partner verification status updated to ${normalizedStatus}.` });
   } catch (e) {
     res.status(500).json({ error: 'Failed to update partner status.' });
   }
@@ -8099,7 +8248,7 @@ function runQaCleanup() {
   return summary;
 }
 
-app.post('/api/qa/cleanup', (req, res) => {
+app.post('/api/qa/cleanup', authenticateToken, requireRole('super_admin'), (req, res) => {
   try {
     const summary = runQaCleanup();
     res.json({ success: true, message: 'QA test dummy records cleaned successfully.', summary });

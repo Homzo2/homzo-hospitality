@@ -1051,7 +1051,7 @@ document.getElementById('savePropertyBtn').addEventListener('click', async () =>
   try {
     const res = await fetch('/api/properties', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders(),
       body: JSON.stringify(propertyData)
     });
     if (!res.ok) throw new Error('Failed to save property');
@@ -1071,7 +1071,7 @@ document.getElementById('savePropertyBtn').addEventListener('click', async () =>
 // ─── Guests ──────────────────────────────────────────
 async function fetchGuestsFromAPI() {
   try {
-    const res = await fetch('/api/guests');
+    const res = await fetch('/api/guests', { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to fetch guests');
     const rawData = await res.json();
     const data = (rawData || []).filter(g => {
@@ -1169,7 +1169,7 @@ document.getElementById('guestTypeFilter').addEventListener('change', e => rende
 let inquiriesData = [];
 async function fetchInquiriesFromAPI() {
   try {
-    const res = await fetch('/api/inquiries');
+    const res = await fetch('/api/inquiries', { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to fetch inquiries');
     inquiriesData = await res.json();
   } catch (err) {
@@ -1892,7 +1892,7 @@ window.approveReview = async function(id) {
   try {
     const res = await fetch(`/api/reviews/${id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders(),
       body: JSON.stringify({ status: 'approved' })
     });
     if (!res.ok) throw new Error('Failed to approve review');
@@ -1913,7 +1913,8 @@ window.deleteReview = async function(id) {
   if (!confirm('Are you sure you want to delete this review?')) return;
   try {
     const res = await fetch(`/api/reviews/${id}`, {
-      method: 'DELETE'
+      method: 'DELETE',
+      headers: getHeaders()
     });
     if (!res.ok) throw new Error('Failed to delete review');
     
@@ -1974,7 +1975,7 @@ document.addEventListener('DOMContentLoaded', () => {
       try {
         const res = await fetch(`/api/reviews/${id}/reply`, {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
+          headers: getHeaders(),
           body: JSON.stringify({ reply })
         });
         if (!res.ok) throw new Error('Failed to save reply');
@@ -2102,8 +2103,24 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 });
 
+function getLocalMissingKycItems(p) {
+  if (!p) return ['Partner record not found'];
+  if (Array.isArray(p.kycMissingItems)) return p.kycMissingItems;
+  const clean = (v) => String(v || '').trim();
+  const missing = [];
+  if (!/^\d{12}$/.test(clean(p.aadhaar).replace(/\s/g, ''))) missing.push('Valid 12-digit Aadhaar Number');
+  if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/.test(clean(p.pan).toUpperCase())) missing.push('Valid PAN Number');
+  if (!/^\d{9,18}$/.test(clean(p.bankAccount))) missing.push('Valid Bank Account Number');
+  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(clean(p.bankIfsc).toUpperCase())) missing.push('Valid Bank IFSC Code');
+  if (!clean(p.aadhaarDoc)) missing.push('Aadhaar Card Document');
+  if (!clean(p.panDoc)) missing.push('PAN Card Document');
+  if (!clean(p.chequeDoc)) missing.push('Cancelled Cheque / Passbook Document');
+  if (clean(p.gst) && !clean(p.gstDoc)) missing.push('GST Certificate Document');
+  return missing;
+}
+
 window.openKycReview = function(id) {
-  const p = allPartners.find(x => x.id === id);
+  const p = allPartners.find(x => String(x.id) === String(id));
   if (!p) return;
 
   document.getElementById('kycPartnerId').value = p.id;
@@ -2132,6 +2149,34 @@ window.openKycReview = function(id) {
   if (document.getElementById('kycDocGst')) document.getElementById('kycDocGst').innerHTML = renderDocLink(p.gstDoc);
 
   document.getElementById('kycPartnerProps').value = p.assignedProperties.join(',');
+
+  // Enforce required legal details & documents before allowing KYC approval
+  const missingItems = getLocalMissingKycItems(p);
+  const approveBtn = document.getElementById('kycApproveBtn');
+  const alertEl = document.getElementById('kycMissingAlert');
+  if (missingItems.length > 0) {
+    if (approveBtn) {
+      approveBtn.disabled = true;
+      approveBtn.style.opacity = '0.45';
+      approveBtn.style.cursor = 'not-allowed';
+      approveBtn.title = 'Complete all required KYC details and documents before approving.';
+    }
+    if (alertEl) {
+      alertEl.style.display = 'block';
+      alertEl.textContent = `KYC Approval Blocked — Missing: ${missingItems.join(', ')}.`;
+    }
+  } else {
+    if (approveBtn) {
+      approveBtn.disabled = false;
+      approveBtn.style.opacity = '1';
+      approveBtn.style.cursor = 'pointer';
+      approveBtn.title = '';
+    }
+    if (alertEl) {
+      alertEl.style.display = 'none';
+      alertEl.textContent = '';
+    }
+  }
   
   // Clear password input so browser autofill doesn't submit accidental password
   const pwdInput = document.getElementById('kycPartnerPassword');
@@ -2148,6 +2193,15 @@ window.updateKycStatus = async function(status) {
   const assignedProperties = document.getElementById('kycPartnerProps').value.trim().split(',').filter(Boolean);
   const password = document.getElementById('kycPartnerPassword').value;
 
+  if (status === 'verified' || status === 'active') {
+    const partner = allPartners.find(x => String(x.id) === String(id));
+    const missingItems = getLocalMissingKycItems(partner);
+    if (missingItems.length > 0) {
+      showToast(`Cannot approve KYC. Missing: ${missingItems.join(', ')}`, 'error');
+      return;
+    }
+  }
+
   const payload = { verificationStatus: status, assignedProperties };
   if (password) payload.password = password;
 
@@ -2162,7 +2216,8 @@ window.updateKycStatus = async function(status) {
       closeModal('kycVerifyModal');
       loadPartners();
     } else {
-      showToast('Failed to update KYC status.', 'error');
+      const errData = await res.json().catch(() => ({}));
+      showToast(errData.error || 'Failed to update KYC status.', 'error');
     }
   } catch (err) {
     showToast('Error connecting to backend.', 'error');
@@ -4699,7 +4754,7 @@ async function saveNewProperty() {
   try {
     const res = await fetch('/api/properties', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: getHeaders(),
       body: JSON.stringify(propertyData)
     });
     if (res.ok) {
@@ -7873,6 +7928,9 @@ async function togglePartnerVerification(id, currentStatus) {
     if (res.ok) {
       showToast(`Partner status updated to ${newStatus}!`, 'success');
       loadAcPartners();
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      showToast(errData.error || 'Failed to update partner status.', 'error');
     }
   } catch (e) {
     showToast('Failed to update partner status.', 'error');

@@ -4077,8 +4077,10 @@
         <span style="font-size:0.72rem; color:var(--text-muted); margin-top:3px; display:block;">Enter a new password only if you wish to change this partner's password.</span>
       </div>
       
+      <div id="kycMissingAlert" style="display:none; padding:12px 14px; border-radius:var(--radius-sm); background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; font-size:0.8rem; line-height:1.5;"></div>
+
       <div style="display:flex; gap:12px; margin-top:6px;">
-        <button class="btn btn-primary" style="flex:1; justify-content:center;" onclick="updateKycStatus('verified')">
+        <button class="btn btn-primary" id="kycApproveBtn" style="flex:1; justify-content:center;" onclick="updateKycStatus('verified')">
           <i class="fa-solid fa-circle-check"></i> Approve KYC
         </button>
         <button class="btn btn-ghost" style="flex:1; justify-content:center; color:var(--danger); border-color:rgba(239,68,68,0.3);" onclick="updateKycStatus('rejected')">
