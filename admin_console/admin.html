@@ -895,10 +895,18 @@
 
             <!-- 1. COMPANY PROFILE -->
             <div class="sac-panel active" id="sac-panel-company">
-              <div class="sac-panel-header">
+              <div class="sac-panel-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
                 <div>
                   <h3>Company Profile</h3>
                   <p>Corporate registration, director details, statutory filings, and legal document vault.</p>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                  <button type="button" class="sac-btn-outline" onclick="openCompanyProfileEditModal()">
+                    <i class="fa-solid fa-pen-to-square"></i> Edit Details
+                  </button>
+                  <button type="button" class="sac-btn-gold" onclick="openCompanyDocUploadModal()">
+                    <i class="fa-solid fa-cloud-arrow-up"></i> Upload Document
+                  </button>
                 </div>
               </div>
               
@@ -906,22 +914,29 @@
                 <div class="sac-card">
                   <div class="sac-card-title"><i class="fa-solid fa-gavel"></i> Corporate Identifications</div>
                   <table class="sac-table">
-                    <tr><td><strong>Company Name</strong></td><td>Homzo Hospitality</td></tr>
-                    <tr><td><strong>MSME / Udyam Registration</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
-                    <tr><td><strong>CIN (Corporate ID Number)</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
-                    <tr><td><strong>PAN (Permanent Account Number)</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
-                    <tr><td><strong>GSTIN (GST Number)</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
-                    <tr><td><strong>TAN (Tax Deduction Account)</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
-                    <tr><td><strong>ROC Office</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
-                    <tr><td><strong>Date of Incorporation</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>Company Name</strong></td><td id="cpCompanyName">Homzo Hospitality</td></tr>
+                    <tr><td><strong>MSME / Udyam Registration</strong></td><td id="cpMsme"><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>CIN (Corporate ID Number)</strong></td><td id="cpCin"><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>PAN (Permanent Account Number)</strong></td><td id="cpPan"><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>GSTIN (GST Number)</strong></td><td id="cpGstin"><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>TAN (Tax Deduction Account)</strong></td><td id="cpTan"><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>ROC Office</strong></td><td id="cpRocOffice"><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>Date of Incorporation</strong></td><td id="cpIncDate"><span style="color:var(--sac-text-muted);">—</span></td></tr>
                   </table>
                 </div>
 
                 <div class="sac-card">
-                  <div class="sac-card-title"><i class="fa-solid fa-folder-open"></i> Document Vault</div>
-                  <div style="padding:20px; text-align:center; border:1px dashed var(--border, rgba(255,255,255,0.12)); border-radius:8px; color:var(--sac-text-muted); font-size:0.85rem;">
-                    <i class="fa-solid fa-folder-open" style="font-size:24px; opacity:0.5; margin-bottom:8px; display:block;"></i>
-                    No official corporate documents uploaded yet.
+                  <div class="sac-card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                    <span><i class="fa-solid fa-folder-open"></i> Document Vault</span>
+                    <button type="button" class="sac-btn-outline" style="padding:4px 10px; font-size:0.75rem;" onclick="openCompanyDocUploadModal()">
+                      <i class="fa-solid fa-plus"></i> Add
+                    </button>
+                  </div>
+                  <div id="cpDocumentsList">
+                    <div style="padding:20px; text-align:center; border:1px dashed var(--border, rgba(255,255,255,0.12)); border-radius:8px; color:var(--sac-text-muted); font-size:0.85rem;">
+                      <i class="fa-solid fa-folder-open" style="font-size:24px; opacity:0.5; margin-bottom:8px; display:block;"></i>
+                      No official corporate documents uploaded yet.
+                    </div>
                   </div>
                 </div>
               </div>
@@ -934,7 +949,11 @@
                       <tr><th>Director Name</th><th>DIN Number</th><th>Designation</th></tr>
                     </thead>
                     <tbody>
-                      <tr><td><strong>Rishabh Kumar Modanwal</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                      <tr>
+                        <td><strong id="cpDirectorName">Rishabh Kumar Modanwal</strong></td>
+                        <td id="cpDirectorDin"><span style="color:var(--sac-text-muted);">—</span></td>
+                        <td id="cpDirectorDesignation"><span style="color:var(--sac-text-muted);">—</span></td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -942,10 +961,10 @@
                 <div class="sac-card">
                   <div class="sac-card-title"><i class="fa-solid fa-calendar-check"></i> ROC Filing &amp; Compliance Status</div>
                   <table class="sac-table">
-                    <tr><td><strong>AOC-4 (Financials Filing)</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
-                    <tr><td><strong>MGT-7 (Annual Return)</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
-                    <tr><td><strong>Last AGM Date</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
-                    <tr><td><strong>ROC Compliance Score</strong></td><td><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>AOC-4 (Financials Filing)</strong></td><td id="cpAoc4"><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>MGT-7 (Annual Return)</strong></td><td id="cpMgt7"><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>Last AGM Date</strong></td><td id="cpLastAgmDate"><span style="color:var(--sac-text-muted);">—</span></td></tr>
+                    <tr><td><strong>ROC Compliance Score</strong></td><td id="cpComplianceScore"><span style="color:var(--sac-text-muted);">—</span></td></tr>
                   </table>
                 </div>
               </div>
@@ -4079,6 +4098,82 @@
     </div>
   </div>
 </div>
+<!-- ── COMPANY PROFILE EDIT MODAL ── -->
+<div class="modal-overlay" id="companyProfileEditModal" style="display:none">
+  <div class="modal-box" style="position:relative; max-width:620px; text-align:left; padding:28px; max-height:88vh; overflow-y:auto;">
+    <button class="modal-close" onclick="closeModal('companyProfileEditModal')"><i class="fa-solid fa-xmark"></i></button>
+    <h2><i class="fa-solid fa-building" style="color:var(--primary); margin-right:10px;"></i>Edit Company Profile</h2>
+    <p style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">Leave any field blank until your official registration is completed.</p>
+    <form id="companyProfileEditForm" onsubmit="saveCompanyProfile(event)" style="display:flex; flex-direction:column; gap:14px; margin-top:18px;">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="form-group"><label>Company Name</label><input type="text" class="form-control" id="editCpCompanyName" placeholder="Homzo Hospitality"></div>
+        <div class="form-group"><label>MSME / Udyam Number</label><input type="text" class="form-control" id="editCpMsme" placeholder="e.g. UDYAM-XX-00-0000000"></div>
+        <div class="form-group"><label>CIN Number</label><input type="text" class="form-control" id="editCpCin" placeholder="Leave blank if pending"></div>
+        <div class="form-group"><label>PAN Number</label><input type="text" class="form-control" id="editCpPan" placeholder="Leave blank if pending" style="text-transform:uppercase;"></div>
+        <div class="form-group"><label>GSTIN Number</label><input type="text" class="form-control" id="editCpGstin" placeholder="Leave blank if pending" style="text-transform:uppercase;"></div>
+        <div class="form-group"><label>TAN Number</label><input type="text" class="form-control" id="editCpTan" placeholder="Leave blank if pending" style="text-transform:uppercase;"></div>
+        <div class="form-group"><label>ROC Office</label><input type="text" class="form-control" id="editCpRocOffice" placeholder="Leave blank if pending"></div>
+        <div class="form-group"><label>Date of Incorporation</label><input type="text" class="form-control" id="editCpIncDate" placeholder="e.g. DD MMM YYYY"></div>
+      </div>
+      <div style="border-top:1px solid var(--border); padding-top:12px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px;">
+        <div class="form-group"><label>Director Name</label><input type="text" class="form-control" id="editCpDirectorName"></div>
+        <div class="form-group"><label>DIN Number</label><input type="text" class="form-control" id="editCpDirectorDin" placeholder="Leave blank if pending"></div>
+        <div class="form-group"><label>Designation</label><input type="text" class="form-control" id="editCpDirectorDesignation" placeholder="Leave blank if pending"></div>
+      </div>
+      <div style="border-top:1px solid var(--border); padding-top:12px; display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+        <div class="form-group"><label>AOC-4 Status</label><input type="text" class="form-control" id="editCpAoc4" placeholder="Leave blank if not filed"></div>
+        <div class="form-group"><label>MGT-7 Status</label><input type="text" class="form-control" id="editCpMgt7" placeholder="Leave blank if not filed"></div>
+        <div class="form-group"><label>Last AGM Date</label><input type="text" class="form-control" id="editCpLastAgmDate" placeholder="Leave blank if pending"></div>
+        <div class="form-group"><label>ROC Compliance Score</label><input type="text" class="form-control" id="editCpComplianceScore" placeholder="Leave blank if pending"></div>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:8px;">
+        <button type="submit" class="btn btn-primary" style="flex:1; justify-content:center;" id="saveCpBtn"><i class="fa-solid fa-floppy-disk"></i> Save Company Profile</button>
+        <button type="button" class="btn btn-ghost" onclick="closeModal('companyProfileEditModal')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── COMPANY DOCUMENT UPLOAD MODAL ── -->
+<div class="modal-overlay" id="companyDocUploadModal" style="display:none">
+  <div class="modal-box" style="position:relative; max-width:480px; text-align:left; padding:28px;">
+    <button class="modal-close" onclick="closeModal('companyDocUploadModal')"><i class="fa-solid fa-xmark"></i></button>
+    <h2><i class="fa-solid fa-cloud-arrow-up" style="color:var(--primary); margin-right:10px;"></i>Upload Company Document</h2>
+    <p style="font-size:0.82rem; color:var(--text-muted); margin-top:4px;">PDF, JPG, PNG, or WEBP up to 10 MB. Stored privately for Super Admin only.</p>
+    <form id="companyDocUploadForm" onsubmit="uploadCompanyDocument(event)" style="display:flex; flex-direction:column; gap:14px; margin-top:18px;">
+      <div class="form-group">
+        <label>Document Type *</label>
+        <select class="form-control" id="cpUploadDocType" required>
+          <option value="MSME / Udyam Certificate">MSME / Udyam Certificate</option>
+          <option value="Certificate of Incorporation">Certificate of Incorporation (CIN)</option>
+          <option value="GST Certificate">GST Certificate</option>
+          <option value="PAN Card">Company PAN Card</option>
+          <option value="TAN Allotment Letter">TAN Allotment Letter</option>
+          <option value="MOA">Memorandum of Association (MOA)</option>
+          <option value="AOA">Articles of Association (AOA)</option>
+          <option value="Other">Other Legal Document</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Document Title *</label>
+        <input type="text" class="form-control" id="cpUploadTitle" placeholder="e.g. Homzo MSME Udyam Certificate" required>
+      </div>
+      <div class="form-group">
+        <label>Registration / Reference Number (Optional)</label>
+        <input type="text" class="form-control" id="cpUploadRefNumber" placeholder="Auto-fills matching column in Company Profile">
+      </div>
+      <div class="form-group">
+        <label>Select File *</label>
+        <input type="file" class="form-control" id="cpUploadFile" accept=".pdf,.png,.jpg,.jpeg,.webp" required>
+      </div>
+      <div style="display:flex; gap:10px; margin-top:8px;">
+        <button type="submit" class="btn btn-primary" style="flex:1; justify-content:center;" id="uploadCpDocBtn"><i class="fa-solid fa-upload"></i> Upload Document</button>
+        <button type="button" class="btn btn-ghost" onclick="closeModal('companyDocUploadModal')">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <!-- ── PASSWORD RESET MODAL ── -->
 <div class="modal-overlay" id="passwordResetModal" style="display:none">
   <div class="modal-box" style="position:relative; max-width:400px; text-align:left; padding:30px;">

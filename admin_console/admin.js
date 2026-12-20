@@ -2845,7 +2845,7 @@ function switchSacTab(tab) {
 function renderActiveSacTab() {
   switch (activeSacTab) {
     case 'company':
-      // Static + Document Vault
+      loadCompanyProfile();
       break;
     case 'financial':
       renderSacFinancial();
@@ -8894,3 +8894,246 @@ async function adjustCrmLoyalty(action) {
     showToast('Failed to adjust loyalty points.', 'error');
   }
 }
+
+
+// ─── SUPER ADMIN COMPANY PROFILE & LEGAL DOCUMENT VAULT ───
+let currentCompanyProfileData = { profile: {}, documents: [] };
+
+function escapeCpHtml(val) {
+  return String(val || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function setCpCell(id, value) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const clean = String(value || '').trim();
+  if (clean) {
+    el.textContent = clean;
+  } else {
+    el.innerHTML = '<span style="color:var(--sac-text-muted);">—</span>';
+  }
+}
+
+function renderCompanyProfile(data) {
+  if (!data) return;
+  currentCompanyProfileData = data;
+  const p = data.profile || {};
+  const docs = Array.isArray(data.documents) ? data.documents : [];
+
+  setCpCell('cpCompanyName', p.companyName || 'Homzo Hospitality');
+  setCpCell('cpMsme', p.msme);
+  setCpCell('cpCin', p.cin);
+  setCpCell('cpPan', p.pan);
+  setCpCell('cpGstin', p.gstin);
+  setCpCell('cpTan', p.tan);
+  setCpCell('cpRocOffice', p.rocOffice);
+  setCpCell('cpIncDate', p.incorporationDate);
+  setCpCell('cpDirectorName', p.directorName || 'Rishabh Kumar Modanwal');
+  setCpCell('cpDirectorDin', p.directorDin);
+  setCpCell('cpDirectorDesignation', p.directorDesignation);
+  setCpCell('cpAoc4', p.aoc4);
+  setCpCell('cpMgt7', p.mgt7);
+  setCpCell('cpLastAgmDate', p.lastAgmDate);
+  setCpCell('cpComplianceScore', p.complianceScore);
+
+  const docsContainer = document.getElementById('cpDocumentsList');
+  if (!docsContainer) return;
+
+  if (docs.length === 0) {
+    docsContainer.innerHTML = `
+      <div style="padding:20px; text-align:center; border:1px dashed var(--border, rgba(255,255,255,0.12)); border-radius:8px; color:var(--sac-text-muted); font-size:0.85rem;">
+        <i class="fa-solid fa-folder-open" style="font-size:24px; opacity:0.5; margin-bottom:8px; display:block;"></i>
+        No official corporate documents uploaded yet.
+      </div>`;
+    return;
+  }
+
+  docsContainer.innerHTML = docs.map(d => {
+    const ext = (String(d.originalName || d.filename || '').split('.').pop() || 'FILE').toUpperCase();
+    const dateStr = d.uploadedAt ? new Date(d.uploadedAt).toLocaleDateString('en-GB') : '';
+    const refBadge = d.refNumber ? ` • ${escapeCpHtml(d.refNumber)}` : '';
+    const iconClass = ext === 'PDF' ? 'fa-file-pdf' : 'fa-file-image';
+    return `
+      <div class="sac-vault-item">
+        <div class="sac-vault-info">
+          <i class="fa-solid ${iconClass}"></i>
+          <div class="sac-vault-meta">
+            <h5>${escapeCpHtml(d.title || d.docType)}</h5>
+            <span>${escapeCpHtml(d.docType)}${refBadge} • ${escapeCpHtml(ext)}${dateStr ? ' • ' + dateStr : ''}</span>
+          </div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <a href="${escapeCpHtml(d.filepath)}" target="_blank" rel="noopener" class="sac-btn-outline" title="View Document" style="text-decoration:none;"><i class="fa-solid fa-eye"></i></a>
+          <button type="button" class="sac-btn-outline" title="Delete Document" style="color:var(--danger); border-color:rgba(239,68,68,0.35);" onclick="deleteCompanyDocument('${escapeCpHtml(d.id)}')"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+window.loadCompanyProfile = async function() {
+  try {
+    const res = await fetch('/api/super/company-profile', { headers: getHeaders() });
+    if (res.ok) {
+      const data = await res.json();
+      renderCompanyProfile(data);
+    }
+  } catch (err) {
+    console.error('Failed to load company profile:', err);
+  }
+};
+
+window.openCompanyProfileEditModal = function() {
+  const p = (currentCompanyProfileData && currentCompanyProfileData.profile) || {};
+  const setVal = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.value = v || '';
+  };
+  setVal('editCpCompanyName', p.companyName || 'Homzo Hospitality');
+  setVal('editCpMsme', p.msme);
+  setVal('editCpCin', p.cin);
+  setVal('editCpPan', p.pan);
+  setVal('editCpGstin', p.gstin);
+  setVal('editCpTan', p.tan);
+  setVal('editCpRocOffice', p.rocOffice);
+  setVal('editCpIncDate', p.incorporationDate);
+  setVal('editCpDirectorName', p.directorName || 'Rishabh Kumar Modanwal');
+  setVal('editCpDirectorDin', p.directorDin);
+  setVal('editCpDirectorDesignation', p.directorDesignation);
+  setVal('editCpAoc4', p.aoc4);
+  setVal('editCpMgt7', p.mgt7);
+  setVal('editCpLastAgmDate', p.lastAgmDate);
+  setVal('editCpComplianceScore', p.complianceScore);
+  openModal('companyProfileEditModal');
+};
+
+window.saveCompanyProfile = async function(e) {
+  e.preventDefault();
+  const btn = document.getElementById('saveCpBtn');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+  }
+  const getVal = (id) => (document.getElementById(id)?.value || '').trim();
+  const payload = {
+    companyName: getVal('editCpCompanyName'),
+    msme: getVal('editCpMsme'),
+    cin: getVal('editCpCin'),
+    pan: getVal('editCpPan').toUpperCase(),
+    gstin: getVal('editCpGstin').toUpperCase(),
+    tan: getVal('editCpTan').toUpperCase(),
+    rocOffice: getVal('editCpRocOffice'),
+    incorporationDate: getVal('editCpIncDate'),
+    directorName: getVal('editCpDirectorName'),
+    directorDin: getVal('editCpDirectorDin'),
+    directorDesignation: getVal('editCpDirectorDesignation'),
+    aoc4: getVal('editCpAoc4'),
+    mgt7: getVal('editCpMgt7'),
+    lastAgmDate: getVal('editCpLastAgmDate'),
+    complianceScore: getVal('editCpComplianceScore')
+  };
+  try {
+    const res = await fetch('/api/super/company-profile', {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      renderCompanyProfile(data);
+      closeModal('companyProfileEditModal');
+      showToast('Company profile saved successfully!', 'success');
+    } else {
+      showToast(data.error || 'Failed to save company profile.', 'error');
+    }
+  } catch (err) {
+    showToast('Network error saving company profile.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+};
+
+window.openCompanyDocUploadModal = function() {
+  const form = document.getElementById('companyDocUploadForm');
+  if (form) form.reset();
+  openModal('companyDocUploadModal');
+};
+
+window.uploadCompanyDocument = async function(e) {
+  e.preventDefault();
+  const fileInput = document.getElementById('cpUploadFile');
+  if (!fileInput || !fileInput.files.length) {
+    showToast('Please select a file to upload.', 'error');
+    return;
+  }
+  const file = fileInput.files[0];
+  if (file.size > 10 * 1024 * 1024) {
+    showToast('Maximum file size is 10 MB.', 'error');
+    return;
+  }
+  const formData = new FormData();
+  formData.append('docType', document.getElementById('cpUploadDocType').value);
+  formData.append('title', document.getElementById('cpUploadTitle').value.trim());
+  formData.append('refNumber', document.getElementById('cpUploadRefNumber').value.trim());
+  formData.append('file', file);
+
+  const btn = document.getElementById('uploadCpDocBtn');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Uploading...';
+  }
+  try {
+    const authHeaders = {};
+    if (typeof sessionToken === 'string' && sessionToken) {
+      authHeaders['Authorization'] = `Bearer ${sessionToken}`;
+    }
+    const res = await fetch('/api/super/company-profile/documents', {
+      method: 'POST',
+      headers: authHeaders,
+      body: formData
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      renderCompanyProfile(data);
+      closeModal('companyDocUploadModal');
+      showToast('Company document uploaded successfully!', 'success');
+    } else {
+      showToast(data.error || 'Failed to upload document.', 'error');
+    }
+  } catch (err) {
+    showToast('Network error uploading document.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+};
+
+window.deleteCompanyDocument = async function(docId) {
+  if (!confirm('Are you sure you want to delete this company document?')) return;
+  try {
+    const res = await fetch(`/api/super/company-profile/documents/${encodeURIComponent(docId)}`, {
+      method: 'DELETE',
+      headers: getHeaders()
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      renderCompanyProfile(data);
+      showToast('Document deleted.', 'success');
+    } else {
+      showToast(data.error || 'Failed to delete document.', 'error');
+    }
+  } catch (err) {
+    showToast('Network error deleting document.', 'error');
+  }
+};

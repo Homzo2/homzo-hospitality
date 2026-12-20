@@ -8342,6 +8342,173 @@ app.post('/api/qa/cleanup', authenticateToken, requireRole('super_admin'), (req,
   }
 });
 
+// ─── SUPER ADMIN COMPANY PROFILE & LEGAL DOCUMENT VAULT ───
+const companyDocsDir = path.join(__dirname, 'uploads', 'company_docs');
+if (!fs.existsSync(companyDocsDir)) {
+  fs.mkdirSync(companyDocsDir, { recursive: true });
+}
+const companyProfilePath = path.resolve(__dirname, 'company_profile.json');
+
+function getDefaultCompanyProfileData() {
+  return {
+    profile: {
+      companyName: 'Homzo Hospitality',
+      msme: '',
+      cin: '',
+      pan: '',
+      gstin: '',
+      tan: '',
+      rocOffice: '',
+      incorporationDate: '',
+      directorName: 'Rishabh Kumar Modanwal',
+      directorDin: '',
+      directorDesignation: '',
+      aoc4: '',
+      mgt7: '',
+      lastAgmDate: '',
+      complianceScore: ''
+    },
+    documents: []
+  };
+}
+
+function readCompanyProfileData() {
+  const defaults = getDefaultCompanyProfileData();
+  try {
+    if (!fs.existsSync(companyProfilePath)) return defaults;
+    const raw = JSON.parse(fs.readFileSync(companyProfilePath, 'utf8'));
+    return {
+      profile: { ...defaults.profile, ...(raw && raw.profile ? raw.profile : {}) },
+      documents: Array.isArray(raw && raw.documents) ? raw.documents : []
+    };
+  } catch (e) {
+    return defaults;
+  }
+}
+
+function writeCompanyProfileData(data) {
+  fs.writeFileSync(companyProfilePath, JSON.stringify(data, null, 2), 'utf8');
+}
+
+const companyDocStorage = multer.diskStorage({
+  destination: (req, file, cb) => cb(null, companyDocsDir),
+  filename: (req, file, cb) => {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    cb(null, `${Date.now()}-${crypto.randomInt(100000, 999999)}${ext}`);
+  }
+});
+
+const uploadCompanyDoc = multer({
+  storage: companyDocStorage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter: (req, file, cb) => {
+    const allowedExts = /\.(pdf|jpe?g|png|webp)$/i;
+    const allowedMimes = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+    if (allowedExts.test(file.originalname || '') && allowedMimes.includes(file.mimetype)) {
+      return cb(null, true);
+    }
+    cb(new Error('Invalid file type. Only PDF, JPG, JPEG, PNG, and WEBP files are allowed.'));
+  }
+});
+
+app.get('/api/super/company-profile', authenticateToken, requireRole('super_admin'), (req, res) => {
+  res.json(readCompanyProfileData());
+});
+
+app.put('/api/super/company-profile', authenticateToken, requireRole('super_admin'), (req, res) => {
+  try {
+    const current = readCompanyProfileData();
+    const allowedKeys = [
+      'companyName', 'msme', 'cin', 'pan', 'gstin', 'tan',
+      'rocOffice', 'incorporationDate', 'directorName', 'directorDin',
+      'directorDesignation', 'aoc4', 'mgt7', 'lastAgmDate', 'complianceScore'
+    ];
+    for (const key of allowedKeys) {
+      if (req.body[key] !== undefined) {
+        current.profile[key] = String(req.body[key] || '').trim().slice(0, 200);
+      }
+    }
+    if (!current.profile.companyName) current.profile.companyName = 'Homzo Hospitality';
+    if (!current.profile.directorName) current.profile.directorName = 'Rishabh Kumar Modanwal';
+    writeCompanyProfileData(current);
+    logAction(req.user.email, 'super_admin', 'update_company_profile', 'Updated company profile registration details', req);
+    res.json({ success: true, message: 'Company profile updated successfully.', ...current });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to save company profile.' });
+  }
+});
+
+app.post('/api/super/company-profile/documents', authenticateToken, requireRole('super_admin'), (req, res) => {
+  uploadCompanyDoc.single('file')(req, res, (err) => {
+    if (err instanceof multer.MulterError) {
+      return res.status(400).json({ error: `Upload error: ${err.message}` });
+    } else if (err) {
+      return res.status(400).json({ error: err.message || 'Document upload failed.' });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: 'Please select a document file to upload.' });
+    }
+
+    const docType = String(req.body.docType || 'Other').trim().slice(0, 80);
+    const title = String(req.body.title || docType || req.file.originalname).trim().slice(0, 120);
+    const refNumber = String(req.body.refNumber || '').trim().slice(0, 80);
+    const data = readCompanyProfileData();
+
+    const newDoc = {
+      id: `cdoc_${Date.now()}_${crypto.randomInt(100, 999)}`,
+      docType,
+      title,
+      refNumber,
+      filename: req.file.filename,
+      originalName: req.file.originalname,
+      filepath: `/uploads/company_docs/${req.file.filename}`,
+      mimeType: req.file.mimetype,
+      size: req.file.size,
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: req.user.email
+    };
+
+    data.documents.unshift(newDoc);
+
+    // If a registration/reference number was supplied alongside the document, fill its matching column automatically
+    const typeLower = docType.toLowerCase();
+    if (refNumber) {
+      if (typeLower.includes('msme') || typeLower.includes('udyam')) data.profile.msme = refNumber;
+      else if (typeLower.includes('gst')) data.profile.gstin = refNumber.toUpperCase();
+      else if (typeLower.includes('pan')) data.profile.pan = refNumber.toUpperCase();
+      else if (typeLower.includes('tan')) data.profile.tan = refNumber.toUpperCase();
+      else if (typeLower.includes('incorporation') || typeLower.includes('cin')) data.profile.cin = refNumber.toUpperCase();
+    }
+
+    writeCompanyProfileData(data);
+    logAction(req.user.email, 'super_admin', 'upload_company_doc', `Uploaded company document: ${title} (${docType})`, req);
+    res.status(201).json({ success: true, document: newDoc, ...data });
+  });
+});
+
+app.delete('/api/super/company-profile/documents/:docId', authenticateToken, requireRole('super_admin'), (req, res) => {
+  try {
+    const docId = String(req.params.docId || '').trim();
+    const data = readCompanyProfileData();
+    const idx = data.documents.findIndex(d => d.id === docId);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Document not found.' });
+    }
+    const removed = data.documents.splice(idx, 1)[0];
+    if (removed && removed.filename) {
+      const fullPath = path.join(companyDocsDir, path.basename(removed.filename));
+      if (fs.existsSync(fullPath)) {
+        try { fs.unlinkSync(fullPath); } catch (e) {}
+      }
+    }
+    writeCompanyProfileData(data);
+    logAction(req.user.email, 'super_admin', 'delete_company_doc', `Deleted company document: ${removed ? removed.title : docId}`, req);
+    res.json({ success: true, message: 'Document deleted successfully.', ...data });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete document.' });
+  }
+});
+
 // Start Server
 async function start() {
   try {
