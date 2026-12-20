@@ -1772,8 +1772,9 @@
       </div>
       
       <div class="form-group">
-        <label>Password *</label>
-        <input type="password" class="form-control" id="apPartnerPassword" placeholder="Minimum 6 characters" required>
+        <label>Temporary Password (Leave blank to auto-generate)</label>
+        <input type="text" class="form-control" id="apPartnerPassword" placeholder="Auto-generated if left blank" autocomplete="off">
+        <span style="font-size:0.72rem; color:var(--text-muted); margin-top:3px; display:block;">A random password will be emailed to the partner with a note to change it after login.</span>
       </div>
       
       <div class="form-group">
@@ -1785,6 +1786,11 @@
         <label>Assigned Property IDs (Comma separated)</label>
         <input type="text" class="form-control" id="apPartnerProperties" placeholder="e.g. 1,2,3">
       </div>
+
+      <label style="display:flex; align-items:center; gap:8px; font-size:0.82rem; color:var(--text-secondary); cursor:pointer;">
+        <input type="checkbox" id="apPartnerSendEmail" checked style="width:16px; height:16px; accent-color:var(--primary);">
+        <span>Send login email &amp; temporary password to partner (with <strong>"Please change your password"</strong> note)</span>
+      </label>
       
       <button class="btn btn-primary" style="width:100%; margin-top:10px;" type="submit">
         <i class="fa-solid fa-user-check"></i> Create Partner

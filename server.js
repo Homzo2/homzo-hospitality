@@ -1971,15 +1971,41 @@ app.get('/api/super/partners', authenticateToken, requireRole('super_admin'), (r
   }));
 });
 
-// Create a new partner account
-app.post('/api/super/partners', authenticateToken, requireRole('super_admin'), (req, res) => {
-  const { name, email, password, phone, assignedProperties } = req.body;
-  if (!name || !email || !password) {
-    return res.status(400).json({ error: 'Name, email, and password are required.' });
+// Helper to generate a strong random temporary password for newly created partner accounts
+function generateTempPartnerPassword() {
+  const randomPart = crypto.randomBytes(6).toString('base64url').replace(/[^A-Za-z0-9]/g, '').slice(0, 6);
+  const digits = crypto.randomInt(100, 999);
+  return `Homzo@${randomPart}${digits}`;
+}
+
+function escapeHtmlBasic(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+// Create a new partner account & automatically email login credentials with change-password notice
+app.post('/api/super/partners', authenticateToken, requireRole('super_admin'), async (req, res) => {
+  const { name, email, password, phone, assignedProperties, sendCredentialsEmail } = req.body;
+  const cleanName = String(name || '').trim();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!cleanName || !cleanEmail) {
+    return res.status(400).json({ error: 'Name and email are required.' });
   }
 
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(cleanEmail)) {
+    return res.status(400).json({ error: 'Please enter a valid email address.' });
+  }
+
+  const rawPassword = (password && String(password).trim().length >= 6)
+    ? String(password).trim()
+    : generateTempPartnerPassword();
+
   const partners = readExcelDb(partnersDbPath);
-  if (partners.some(p => p.Email.toLowerCase() === email.toLowerCase())) {
+  if (partners.some(p => String(p.Email || '').toLowerCase() === cleanEmail)) {
     return res.status(400).json({ error: 'A partner with this email already exists.' });
   }
 
@@ -1990,9 +2016,9 @@ app.post('/api/super/partners', authenticateToken, requireRole('super_admin'), (
 
   const newPartner = {
     ID: newId,
-    Name: name,
-    Email: email,
-    Password: hashPassword(password),
+    Name: cleanName,
+    Email: cleanEmail,
+    Password: hashPassword(rawPassword),
     Phone: phone || '',
     Assigned_Properties: Array.isArray(assignedProperties) ? assignedProperties.join(',') : (assignedProperties || ''),
     Status: 'active',
@@ -2007,8 +2033,66 @@ app.post('/api/super/partners', authenticateToken, requireRole('super_admin'), (
   partners.push(newPartner);
   writeExcelDb(partnersDbPath, 'Partners', partners);
 
-  logAction(req.user.email, 'super_admin', 'create_partner', `Created partner ${email} (ID: ${newId})`, req);
-  res.status(201).json({ success: true, partner: { id: newId, name, email } });
+  // Send welcome email with temporary login credentials unless explicitly disabled
+  const shouldSendEmail = sendCredentialsEmail !== false;
+  let emailSent = false;
+  if (shouldSendEmail) {
+    const host = req.get('host') || 'homzo.co.in';
+    const proto = req.headers['x-forwarded-proto'] || req.protocol || 'https';
+    const loginUrl = host.includes('localhost') ? `${proto}://${host}/partner` : 'https://homzo.co.in/partner';
+    const safeName = escapeHtmlBasic(cleanName);
+    const safeEmail = escapeHtmlBasic(cleanEmail);
+    const safePassword = escapeHtmlBasic(rawPassword);
+
+    const subject = 'Welcome to HOMZO Hospitality — Your Partner Portal Login Credentials';
+    const text = `Dear ${cleanName},\n\nCongratulations! Your HOMZO Partner Portal account has been created.\n\nUse the credentials below to log in and complete your property and KYC verification details:\n\nPartner Portal URL: ${loginUrl}\nLogin Email: ${cleanEmail}\nTemporary Password: ${rawPassword}\n\nNext Steps:\n1. Log in to the Partner Portal using the email and temporary password above.\n2. Complete your Legal Identity & Bank Account details (Aadhaar, PAN, Bank Account, IFSC).\n3. Upload clear copies of your KYC documents for Admin verification.\n\nIMPORTANT NOTE: Please change your password immediately after logging in for the first time (go to Profile -> Change Password in your Partner Console).\n\nFor assistance, contact partner@homzo.co.in or support@homzo.co.in.\n\nWarm Regards,\nHOMZO Hospitality Team\nhttps://homzo.co.in`;
+    const html = `
+      <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif; max-width:600px; margin:0 auto; padding:24px; color:#1e293b; line-height:1.6; background:#ffffff; border:1px solid #e2e8f0; border-radius:10px;">
+        <div style="text-align:center; padding-bottom:18px; border-bottom:1px solid #f1f5f9;">
+          <h2 style="color:#d4af37; margin:0; font-size:22px; letter-spacing:1px;">HOMZO HOSPITALITY</h2>
+          <span style="font-size:12px; color:#64748b; text-transform:uppercase; letter-spacing:1.5px;">Partner Portal Access</span>
+        </div>
+        <div style="padding:22px 8px; font-size:15px; color:#334155;">
+          <p style="margin-top:0;">Dear <strong>${safeName}</strong>,</p>
+          <p>Welcome to <strong>HOMZO Hospitality</strong>! Your Partner Portal account is now active. Please log in using the credentials below to fill in your property and KYC details:</p>
+          <div style="background:#f8fafc; border:1px solid #e2e8f0; border-left:4px solid #d4af37; border-radius:6px; padding:16px 18px; margin:18px 0; font-size:14px;">
+            <p style="margin:4px 0;"><strong>Login URL:</strong> <a href="${loginUrl}" style="color:#b48a1e; text-decoration:none;">${loginUrl}</a></p>
+            <p style="margin:4px 0;"><strong>Login Email:</strong> ${safeEmail}</p>
+            <p style="margin:4px 0;"><strong>Temporary Password:</strong> <code style="background:#fef3c7; color:#92400e; padding:2px 6px; border-radius:4px; font-weight:700;">${safePassword}</code></p>
+          </div>
+          <p style="margin-bottom:8px;"><strong>Next Steps:</strong></p>
+          <ol style="margin-top:0; padding-left:20px; font-size:14px; color:#475569;">
+            <li>Log in with your email and the temporary password above.</li>
+            <li>Submit your Legal Identity &amp; Bank details (Aadhaar, PAN, Bank Account &amp; IFSC).</li>
+            <li>Upload clear copies of your KYC proof documents for verification.</li>
+          </ol>
+          <div style="background:#fef2f2; border:1px solid #fecaca; border-radius:6px; padding:12px 14px; margin-top:18px; font-size:13.5px; color:#991b1b;">
+            <strong>Note:</strong> Please change your password immediately after logging in for the first time (<em>Profile → Change Password</em>).
+          </div>
+        </div>
+        <div style="margin-top:18px; padding-top:14px; border-top:1px solid #f1f5f9; font-size:12px; color:#94a3b8; text-align:center;">
+          <p style="margin:4px 0;">HOMZO Hospitality Pvt. Ltd. | Need help? Write to <a href="mailto:partner@homzo.co.in" style="color:#d4af37; text-decoration:none;">partner@homzo.co.in</a></p>
+        </div>
+      </div>
+    `;
+
+    try {
+      emailSent = Boolean(await sendMailHelper(cleanEmail, subject, text, html));
+    } catch (mailErr) {
+      console.error('[PARTNER WELCOME EMAIL ERROR]:', mailErr.message);
+      emailSent = false;
+    }
+  }
+
+  logAction(req.user.email, 'super_admin', 'create_partner', `Created partner ${cleanEmail} (ID: ${newId}) | Credentials emailed: ${emailSent}`, req);
+  res.status(201).json({
+    success: true,
+    partner: { id: newId, name: cleanName, email: cleanEmail },
+    emailSent,
+    message: emailSent
+      ? `Partner account created and login credentials sent to ${cleanEmail}.`
+      : 'Partner account created successfully.'
+  });
 });
 
 // Update a partner account (assign properties, toggle status, update verification status, reset password)
