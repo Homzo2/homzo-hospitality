@@ -2441,7 +2441,7 @@ app.post('/api/partner/properties', authenticateToken, requireRole('partner'), (
     Area: 350,
     Image: 'default.png',
     Inventory: rooms,
-    Status: 'active',
+    Status: 'pending_approval',
     Onboarding_Stage: 'Draft',
     Address: address ? address.trim() : '',
     City: city ? city.trim() : '',

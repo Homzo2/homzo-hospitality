@@ -1989,7 +1989,7 @@
               <h4 style="margin-bottom:18px; color:var(--text-primary); display:flex; align-items:center; gap:8px;">
                 <i class="fa-solid fa-cloud-arrow-up" style="color:var(--primary);"></i> Compliance Proof Documents
               </h4>
-              <p style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:16px;">Upload clear scans or photos (JPG, PNG, PDF up to 5MB).</p>
+              <p style="font-size:0.75rem; color:var(--text-secondary); margin-bottom:16px;">Upload clear scans or photos (JPG, PNG, WEBP, PDF up to 10MB).</p>
 
               <div style="display:flex; flex-direction:column; gap:14px;">
                 <!-- Aadhaar Upload -->
@@ -1998,7 +1998,7 @@
                     <strong style="font-size:0.86rem; display:block;"><i class="fa-solid fa-address-card" style="color:var(--primary); margin-right:6px;"></i> Aadhaar Card (Front/Back)</strong>
                     <span style="font-size:0.74rem;" id="lblKycAadhaar">Status: <span style="color:var(--text-muted)">Not Uploaded</span></span>
                   </div>
-                  <input type="file" id="fileKycAadhaar" accept=".pdf,.png,.jpg,.jpeg" style="display:none;" onchange="uploadPartnerKycDoc('aadhaar', 'fileKycAadhaar', 'lblKycAadhaar')">
+                  <input type="file" id="fileKycAadhaar" accept=".pdf,.png,.jpg,.jpeg,.webp" style="display:none;" onchange="uploadPartnerKycDoc('aadhaar', 'fileKycAadhaar', 'lblKycAadhaar')">
                   <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fileKycAadhaar').click()"><i class="fa-solid fa-upload"></i> Upload</button>
                 </div>
                 
@@ -2008,7 +2008,7 @@
                     <strong style="font-size:0.86rem; display:block;"><i class="fa-solid fa-id-card" style="color:var(--primary); margin-right:6px;"></i> PAN Card Copy</strong>
                     <span style="font-size:0.74rem;" id="lblKycPan">Status: <span style="color:var(--text-muted)">Not Uploaded</span></span>
                   </div>
-                  <input type="file" id="fileKycPan" accept=".pdf,.png,.jpg,.jpeg" style="display:none;" onchange="uploadPartnerKycDoc('pan', 'fileKycPan', 'lblKycPan')">
+                  <input type="file" id="fileKycPan" accept=".pdf,.png,.jpg,.jpeg,.webp" style="display:none;" onchange="uploadPartnerKycDoc('pan', 'fileKycPan', 'lblKycPan')">
                   <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fileKycPan').click()"><i class="fa-solid fa-upload"></i> Upload</button>
                 </div>
 
@@ -2018,7 +2018,7 @@
                     <strong style="font-size:0.86rem; display:block;"><i class="fa-solid fa-file-invoice" style="color:var(--primary); margin-right:6px;"></i> GST Certificate (If applicable)</strong>
                     <span style="font-size:0.74rem;" id="lblKycGst">Status: <span style="color:var(--text-muted)">Not Uploaded</span></span>
                   </div>
-                  <input type="file" id="fileKycGst" accept=".pdf,.png,.jpg,.jpeg" style="display:none;" onchange="uploadPartnerKycDoc('gst', 'fileKycGst', 'lblKycGst')">
+                  <input type="file" id="fileKycGst" accept=".pdf,.png,.jpg,.jpeg,.webp" style="display:none;" onchange="uploadPartnerKycDoc('gst', 'fileKycGst', 'lblKycGst')">
                   <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fileKycGst').click()"><i class="fa-solid fa-upload"></i> Upload</button>
                 </div>
 
@@ -2028,7 +2028,7 @@
                     <strong style="font-size:0.86rem; display:block;"><i class="fa-solid fa-money-check" style="color:var(--primary); margin-right:6px;"></i> Cancelled Cheque / Bank Passbook</strong>
                     <span style="font-size:0.74rem;" id="lblKycCheque">Status: <span style="color:var(--text-muted)">Not Uploaded</span></span>
                   </div>
-                  <input type="file" id="fileKycCheque" accept=".pdf,.png,.jpg,.jpeg" style="display:none;" onchange="uploadPartnerKycDoc('cheque', 'fileKycCheque', 'lblKycCheque')">
+                  <input type="file" id="fileKycCheque" accept=".pdf,.png,.jpg,.jpeg,.webp" style="display:none;" onchange="uploadPartnerKycDoc('cheque', 'fileKycCheque', 'lblKycCheque')">
                   <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fileKycCheque').click()"><i class="fa-solid fa-upload"></i> Upload</button>
                 </div>
 
@@ -2038,7 +2038,7 @@
                     <strong style="font-size:0.86rem; display:block;"><i class="fa-solid fa-file-contract" style="color:var(--primary); margin-right:6px;"></i> Business / Address Proof (Optional)</strong>
                     <span style="font-size:0.74rem;" id="lblKycAddressProof">Status: <span style="color:var(--text-muted)">Not Uploaded</span></span>
                   </div>
-                  <input type="file" id="fileKycAddressProof" accept=".pdf,.png,.jpg,.jpeg" style="display:none;" onchange="uploadPartnerKycDoc('addressProof', 'fileKycAddressProof', 'lblKycAddressProof')">
+                  <input type="file" id="fileKycAddressProof" accept=".pdf,.png,.jpg,.jpeg,.webp" style="display:none;" onchange="uploadPartnerKycDoc('addressProof', 'fileKycAddressProof', 'lblKycAddressProof')">
                   <button type="button" class="btn btn-ghost btn-sm" onclick="document.getElementById('fileKycAddressProof').click()"><i class="fa-solid fa-upload"></i> Upload</button>
                 </div>
               </div>
