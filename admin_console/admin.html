@@ -6,7 +6,7 @@
   <title>HOMZO Admin – Dashboard</title>
   <meta name="description" content="HOMZO Admin Panel – Manage bookings, properties, guests and revenue.">
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="admin.css?v=3">
+  <link rel="stylesheet" href="admin.css?v=4">
   <link rel="stylesheet" href="admin_login.css?v=3">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -3983,7 +3983,9 @@
         <span>Send login email &amp; temporary password to partner (with <strong>"Please change your password"</strong> note)</span>
       </label>
       
-      <button class="btn btn-primary" style="width:100%; margin-top:10px;" type="submit">
+      <div id="apPartnerFormError" style="display:none; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.4); color:#ef4444; padding:10px 12px; border-radius:8px; font-size:0.84rem; line-height:1.4;"></div>
+      
+      <button class="btn btn-primary" id="apCreatePartnerBtn" style="width:100%; margin-top:10px;" type="submit">
         <i class="fa-solid fa-user-check"></i> Create Partner
       </button>
     </form>
@@ -4568,6 +4570,6 @@
 
 <div id="toast-container"></div>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="admin.js?v=9"></script>
+<script src="admin.js?v=10"></script>
 </body>
 </html>

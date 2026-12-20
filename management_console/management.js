@@ -1020,6 +1020,8 @@ window.convertInquiryToPartner = function(id) {
     passInput.value = `Homzo@${suffix}`;
   }
   if (sendEmailChk) sendEmailChk.checked = true;
+  const errBox = document.getElementById('apPartnerFormError');
+  if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
 
   openModal('addPartnerModal');
   showToast(`Pre-filled partner onboarding form for "${inq.name}"!`, 'info');
@@ -1371,54 +1373,96 @@ async function loadPartners() {
 }
 
 window.openAddPartnerModal = function() {
+  const errBox = document.getElementById('apPartnerFormError');
+  if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
   openModal('addPartnerModal');
 }
 
-// Bind Partner Create Form
-document.addEventListener('DOMContentLoaded', () => {
-  const form = document.getElementById('addPartnerForm');
-  if (form) {
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('apPartnerName').value.trim();
-      const email = document.getElementById('apPartnerEmail').value.trim();
-      const password = document.getElementById('apPartnerPassword').value.trim();
-      const phone = document.getElementById('apPartnerPhone').value.trim();
-      const assignedProperties = document.getElementById('apPartnerProperties').value.trim().split(',').filter(Boolean);
-      const sendEmailChk = document.getElementById('apPartnerSendEmail');
-      const sendCredentialsEmail = sendEmailChk ? sendEmailChk.checked : true;
-
-      if (password && password.length < 6) {
-        showToast('Temporary password must be at least 6 characters (or leave blank to auto-generate).', 'error');
-        return;
-      }
-
-      try {
-        const res = await fetch('/api/super/partners', {
-          method: 'POST',
-          headers: getHeaders(),
-          body: JSON.stringify({ name, email, password, phone, assignedProperties, sendCredentialsEmail })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok) {
-          if (data.emailSent) {
-            showToast(`Partner account created & login credentials emailed to ${email}!`, 'success');
-          } else {
-            showToast('Partner account created successfully!', 'success');
-          }
-          closeModal('addPartnerModal');
-          document.getElementById('addPartnerForm').reset();
-          if (sendEmailChk) sendEmailChk.checked = true;
-          loadPartners();
-        } else {
-          showToast(data.error || 'Failed to create partner.', 'error');
-        }
-      } catch (err) {
-        showToast('Error connecting to backend.', 'error');
-      }
-    });
+// Bind Partner Create Form safely (handles both DOMContentLoaded and late script execution)
+function showPartnerFormError(msg) {
+  const errBox = document.getElementById('apPartnerFormError');
+  if (errBox) {
+    errBox.textContent = msg;
+    errBox.style.display = 'block';
   }
-});
+  showToast(msg, 'error');
+}
+
+function bindAddPartnerForm() {
+  const form = document.getElementById('addPartnerForm');
+  if (!form || form.dataset.bound === 'true') return;
+  form.dataset.bound = 'true';
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const errBox = document.getElementById('apPartnerFormError');
+    if (errBox) { errBox.style.display = 'none'; errBox.textContent = ''; }
+
+    const name = (document.getElementById('apPartnerName')?.value || '').trim();
+    const email = (document.getElementById('apPartnerEmail')?.value || '').trim();
+    const password = (document.getElementById('apPartnerPassword')?.value || '').trim();
+    const phone = (document.getElementById('apPartnerPhone')?.value || '').trim();
+    const assignedProperties = (document.getElementById('apPartnerProperties')?.value || '')
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+    const sendEmailChk = document.getElementById('apPartnerSendEmail');
+    const sendCredentialsEmail = sendEmailChk ? sendEmailChk.checked : true;
+
+    if (!name || !email) {
+      showPartnerFormError('Partner name and email address are required.');
+      return;
+    }
+
+    if (password && password.length < 6) {
+      showPartnerFormError('Temporary password must be at least 6 characters (or leave blank to auto-generate).');
+      return;
+    }
+
+    const submitBtn = document.getElementById('apCreatePartnerBtn') || form.querySelector('button[type="submit"]');
+    const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating Partner...';
+    }
+
+    try {
+      const res = await fetch('/api/super/partners', {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({ name, email, password, phone, assignedProperties, sendCredentialsEmail })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (data.emailSent) {
+          showToast(`Partner account created & login credentials emailed to ${email}!`, 'success');
+        } else {
+          showToast('Partner account created successfully!', 'success');
+        }
+        closeModal('addPartnerModal');
+        form.reset();
+        if (sendEmailChk) sendEmailChk.checked = true;
+        if (typeof loadPartners === 'function') loadPartners();
+      } else {
+        showPartnerFormError(data.error || `Failed to create partner (HTTP ${res.status}).`);
+      }
+    } catch (err) {
+      console.error('Create partner error:', err);
+      showPartnerFormError('Error connecting to backend. Please try again.');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHtml;
+      }
+    }
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', bindAddPartnerForm);
+} else {
+  bindAddPartnerForm();
+}
 
 function getLocalMissingKycItems(p) {
   if (!p) return ['Partner record not found'];

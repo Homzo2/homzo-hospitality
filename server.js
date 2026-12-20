@@ -549,6 +549,9 @@ const transporter = nodemailer.createTransport({
   host: process.env.SMTP_HOST || 'smtppro.zoho.in',
   port: smtpPort,
   secure: smtpPort === 465,
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 15000,
   auth: {
     user: (process.env.SMTP_USER || '').trim(),
     pass: (process.env.SMTP_PASS || '').trim()
@@ -2014,13 +2017,17 @@ app.post('/api/super/partners', authenticateToken, requireRole('super_admin'), a
     newId = Math.max(...partners.map(p => parseInt(p.ID) || 0)) + 1;
   }
 
+  const normalizedProps = Array.isArray(assignedProperties)
+    ? assignedProperties.map(p => String(p || '').trim()).filter(Boolean).join(',')
+    : String(assignedProperties || '').split(',').map(p => p.trim()).filter(Boolean).join(',');
+
   const newPartner = {
     ID: newId,
     Name: cleanName,
     Email: cleanEmail,
     Password: hashPassword(rawPassword),
     Phone: phone || '',
-    Assigned_Properties: Array.isArray(assignedProperties) ? assignedProperties.join(',') : (assignedProperties || ''),
+    Assigned_Properties: normalizedProps,
     Status: 'active',
     GST: '',
     PAN: '',
