@@ -1134,9 +1134,19 @@ if (confirmBookBtnEl) {
       customerId: currentCustomer ? currentCustomer.id : ''
     };
     
+    const propNameLower = property.trim().toLowerCase();
+    const matchedProperty = (Array.isArray(properties) ? properties : []).find(
+      p => p && p.name && p.name.trim().toLowerCase() === propNameLower
+    );
+    const propertyPrice = matchedProperty
+      ? parseInt(String(matchedProperty.price || '').replace(/[^0-9]/g, ''), 10)
+      : 0;
+
     const typeLower = type.toLowerCase();
     let roomRate = 2000;
-    if (typeLower.includes('student')) roomRate = 5000;
+    if (propertyPrice > 0) {
+      roomRate = propertyPrice;
+    } else if (typeLower.includes('student')) roomRate = 5000;
     else if (typeLower.includes('employee')) roomRate = 12000;
     else if (typeLower.includes('tourist')) roomRate = 3000;
     else if (typeLower.includes('foreigner')) roomRate = 4000;

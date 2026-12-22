@@ -3550,8 +3550,26 @@ function calculateInvoiceDetails(client) {
   const gt = (client.Guest_Type || 'Unknown').toLowerCase();
   let baseRate = 2000;
   let isMonthly = false;
-  
-  if (gt.includes('student')) { baseRate = 5000; isMonthly = true; }
+
+  let propertyRate = 0;
+  if (client.Property) {
+    const propNameLower = String(client.Property).trim().toLowerCase();
+    const properties = readExcelDb(propertiesDbPath);
+    const matchedProp = properties.find(
+      p => p && p.Name && String(p.Name).trim().toLowerCase() === propNameLower
+    );
+    if (matchedProp && matchedProp.Price !== undefined && matchedProp.Price !== null) {
+      const parsed = parseInt(String(matchedProp.Price).replace(/[^0-9]/g, ''), 10);
+      if (!isNaN(parsed) && parsed > 0) {
+        propertyRate = parsed;
+      }
+    }
+  }
+
+  if (propertyRate > 0) {
+    baseRate = propertyRate;
+    isMonthly = false;
+  } else if (gt.includes('student')) { baseRate = 5000; isMonthly = true; }
   else if (gt.includes('employee')) { baseRate = 12000; isMonthly = true; }
   else if (gt.includes('tourist')) { baseRate = 3000; }
   else if (gt.includes('foreigner')) { baseRate = 4000; }

@@ -1259,42 +1259,42 @@
         </div>
       </div>
       
-      <!-- Email Address & Phone Number (side by side) -->
-      <div class="form-grid">
-        <div class="form-group">
-          <label>Email Address</label>
-          <div class="input-icon-wrap">
-            <i class="fa-solid fa-envelope"></i>
-            <input type="email" class="form-control" placeholder="you@example.com" id="bkEmail">
-          </div>
+      <!-- Email Address -->
+      <div class="form-group">
+        <label>Email Address</label>
+        <div class="input-icon-wrap">
+          <i class="fa-solid fa-envelope"></i>
+          <input type="email" class="form-control" placeholder="you@example.com" id="bkEmail">
         </div>
-        <div class="form-group">
-          <label>Phone Number <span style="color:#ef4444; font-weight:bold;">*</span></label>
-          <div style="display:flex; align-items:center; border:1px solid var(--border-strong, #cbd5e1); border-radius:var(--radius-md, 8px); background:#fff; overflow:hidden;">
-            <select id="bkCountryCode" style="display:inline-flex; align-items:center; padding:10px 8px; background:#f1f5f9; border:none; border-right:1px solid #cbd5e1; font-weight:700; color:#1e293b; font-size:0.85rem; outline:none; cursor:pointer;">
-              <option value="+91" selected>🇮🇳 +91 (India)</option>
-              <option value="+1">🇺🇸 +1 (USA)</option>
-              <option value="+44">🇬🇧 +44 (UK)</option>
-              <option value="+971">🇦🇪 +971 (UAE)</option>
-              <option value="+1-CA">🇨🇦 +1 (Canada)</option>
-              <option value="+61">🇦🇺 +61 (Australia)</option>
-              <option value="+65">🇸🇬 +65 (Singapore)</option>
-              <option value="+49">🇩🇪 +49 (Germany)</option>
-              <option value="+33">🇫🇷 +33 (France)</option>
-              <option value="+966">🇸🇦 +966 (Saudi Arabia)</option>
-              <option value="+974">🇶🇦 +974 (Qatar)</option>
-              <option value="+81">🇯🇵 +81 (Japan)</option>
-              <option value="+86">🇨🇳 +86 (China)</option>
-              <option value="+7">🇷🇺 +7 (Russia)</option>
-              <option value="+880">🇧🇩 +880 (Bangladesh)</option>
-              <option value="+977">🇳🇵 +977 (Nepal)</option>
-              <option value="+94">🇱🇰 +94 (Sri Lanka)</option>
-              <option value="+0">🌍 Other (+...)</option>
-            </select>
-            <input type="tel" class="form-control" placeholder="10-digit Phone Number" id="bkPhone" maxlength="10" style="border:none; box-shadow:none; border-radius:0; padding:10px 12px; width:100%;" inputmode="numeric">
-          </div>
-          <small id="bkPhoneHint" style="color:var(--text-muted); font-size:0.75rem; margin-top:4px; display:block;">10-digit Indian mobile number</small>
+      </div>
+
+      <!-- Phone Number -->
+      <div class="form-group">
+        <label>Phone Number <span style="color:#ef4444; font-weight:bold;">*</span></label>
+        <div class="phone-input-group">
+          <select id="bkCountryCode" class="phone-country-select">
+            <option value="+91" selected>🇮🇳 +91 (India)</option>
+            <option value="+1">🇺🇸 +1 (USA)</option>
+            <option value="+44">🇬🇧 +44 (UK)</option>
+            <option value="+971">🇦🇪 +971 (UAE)</option>
+            <option value="+1-CA">🇨🇦 +1 (Canada)</option>
+            <option value="+61">🇦🇺 +61 (Australia)</option>
+            <option value="+65">🇸🇬 +65 (Singapore)</option>
+            <option value="+49">🇩🇪 +49 (Germany)</option>
+            <option value="+33">🇫🇷 +33 (France)</option>
+            <option value="+966">🇸🇦 +966 (Saudi Arabia)</option>
+            <option value="+974">🇶🇦 +974 (Qatar)</option>
+            <option value="+81">🇯🇵 +81 (Japan)</option>
+            <option value="+86">🇨🇳 +86 (China)</option>
+            <option value="+7">🇷🇺 +7 (Russia)</option>
+            <option value="+880">🇧🇩 +880 (Bangladesh)</option>
+            <option value="+977">🇳🇵 +977 (Nepal)</option>
+            <option value="+94">🇱🇰 +94 (Sri Lanka)</option>
+            <option value="+0">🌍 Other (+...)</option>
+          </select>
+          <input type="tel" class="form-control phone-number-input" placeholder="10-digit Phone Number" id="bkPhone" maxlength="10" inputmode="numeric">
         </div>
+        <small id="bkPhoneHint" style="color:var(--text-muted); font-size:0.75rem; margin-top:4px; display:block;">10-digit Indian mobile number</small>
       </div>
       
       <!-- Guest Type & DOB (side by side) -->

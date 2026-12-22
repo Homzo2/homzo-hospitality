@@ -182,6 +182,53 @@
     gap: 12px;
 }
 
+/* Phone input group: country code + full-width number box */
+#bookingModal .phone-input-group {
+    display: flex;
+    align-items: stretch;
+    border: 1px solid var(--book-input-border);
+    border-radius: 10px;
+    background-color: var(--book-input-bg);
+    overflow: hidden;
+    transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+#bookingModal .phone-input-group:focus-within {
+    border-color: var(--book-gold);
+    box-shadow: 0 0 0 3px rgba(226, 158, 37, 0.15);
+}
+
+#bookingModal .phone-country-select {
+    flex: 0 0 auto;
+    max-width: 155px;
+    padding: 12px 10px;
+    background: rgba(255, 255, 255, 0.08);
+    border: none;
+    border-right: 1px solid var(--book-input-border);
+    font-weight: 600;
+    color: #ffffff;
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+}
+
+#bookingModal .phone-country-select option {
+    background-color: #0b2228;
+    color: #ffffff;
+}
+
+#bookingModal .phone-number-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    padding: 12px 14px !important;
+    color: #ffffff;
+}
+
 /* Readonly fields styling */
 #bookingModal .form-control[readonly] {
     background-color: rgba(255, 255, 255, 0.02) !important;
