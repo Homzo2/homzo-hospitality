@@ -182,10 +182,20 @@
     gap: 12px;
 }
 
-/* Phone input group: country code + full-width number box */
+/* Compact field widths for email, phone, and persons */
+#bookingModal .email-input-wrap {
+    max-width: 280px;
+}
+
+#bookingModal .persons-input-wrap {
+    max-width: 130px;
+}
+
+/* Phone input group: country code + 10-digit number box */
 #bookingModal .phone-input-group {
     display: flex;
     align-items: stretch;
+    max-width: 220px;
     border: 1px solid var(--book-input-border);
     border-radius: 10px;
     background-color: var(--book-input-bg);
@@ -200,8 +210,8 @@
 
 #bookingModal .phone-country-select {
     flex: 0 0 auto;
-    max-width: 155px;
-    padding: 12px 10px;
+    max-width: 80px;
+    padding: 12px 8px;
     background: rgba(255, 255, 255, 0.08);
     border: none;
     border-right: 1px solid var(--book-input-border);
