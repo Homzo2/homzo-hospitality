@@ -535,6 +535,67 @@ function setupEventListeners() {
     });
   }
 
+  const saveSmartStayPkgBtn = document.getElementById('saveSmartStayPkgBtn');
+  if (saveSmartStayPkgBtn) {
+    saveSmartStayPkgBtn.addEventListener('click', async () => {
+      if (!selectedPropertyId) return;
+      const payload = {
+        normalRate: parseInt(document.getElementById('pkgNormalRate').value, 10) || 0,
+        extendedRate: parseInt(document.getElementById('pkgExtendedRate').value, 10) || 0,
+        monthlyRate: parseInt(document.getElementById('pkgMonthlyRate').value, 10) || 0,
+        longTermRate: parseInt(document.getElementById('pkgLongTermRate').value, 10) || 0,
+        extendedEnabled: document.getElementById('pkgExtendedEnabled').checked,
+        monthlyEnabled: document.getElementById('pkgMonthlyEnabled').checked,
+        longTermEnabled: document.getElementById('pkgLongTermEnabled').checked,
+        minStay: parseInt(document.getElementById('pkgMinStay').value, 10) || 1,
+        maxStay: parseInt(document.getElementById('pkgMaxStay').value, 10) || 365,
+        mealCharge: parseInt(document.getElementById('pkgMealCharge').value, 10) || 0,
+        housekeepingCharge: parseInt(document.getElementById('pkgHousekeepingCharge').value, 10) || 0,
+        extraServiceCharge: parseInt(document.getElementById('pkgExtraServiceCharge').value, 10) || 0,
+        cancellationPolicy: document.getElementById('pkgCancellationPolicy').value.trim(),
+        partnerActive: document.getElementById('pkgPartnerActiveToggle').checked
+      };
+      try {
+        const res = await fetch(`${API_BASE}/partner/stay-packages/${selectedPropertyId}`, {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (res.ok) {
+          showToast(data.message || 'Package submitted for Admin Approval!', 'success');
+          loadPartnerStayPackage(selectedPropertyId);
+        } else {
+          showToast(data.error || 'Failed to save package.', 'error');
+        }
+      } catch (err) {
+        showToast('Server error saving package.', 'error');
+      }
+    });
+  }
+
+  const pkgPartnerToggle = document.getElementById('pkgPartnerActiveToggle');
+  if (pkgPartnerToggle) {
+    pkgPartnerToggle.addEventListener('change', async () => {
+      if (!selectedPropertyId) return;
+      try {
+        const res = await fetch(`${API_BASE}/partner/stay-packages/${selectedPropertyId}/toggle`, {
+          method: 'POST',
+          headers: getHeaders(),
+          body: JSON.stringify({ active: pkgPartnerToggle.checked })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          showToast(`Property packages turned ${data.partnerActive ? 'ON' : 'OFF'}.`, 'success');
+        } else {
+          showToast(data.error || 'Save package rates first before toggling.', 'error');
+        }
+      } catch (err) {
+        showToast('Server error toggling package.', 'error');
+      }
+    });
+  }
+
   // Sliders labels sync
   const rangeSeasonal = document.getElementById('rangeSeasonal');
   const labelSeasonal = document.getElementById('labelSeasonal');
@@ -1549,9 +1610,59 @@ async function selectPricingProperty(id) {
       }
 
       renderCalendar();
+      loadPartnerStayPackage(id);
     }
   } catch (err) {
     console.error(err);
+  }
+}
+
+async function loadPartnerStayPackage(propId) {
+  try {
+    const res = await fetch(`${API_BASE}/partner/stay-packages/${propId}`, { headers: getHeaders() });
+    if (!res.ok) return;
+    const pkg = await res.json();
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v ?? ''; };
+    const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = (v === true || v === 'true'); };
+
+    setVal('pkgNormalRate', pkg.Normal_Rate || 0);
+    setVal('pkgExtendedRate', pkg.Extended_Rate || 0);
+    setVal('pkgMonthlyRate', pkg.Monthly_Rate || 0);
+    setVal('pkgLongTermRate', pkg.LongTerm_Rate || 0);
+    setChk('pkgExtendedEnabled', pkg.Extended_Enabled);
+    setChk('pkgMonthlyEnabled', pkg.Monthly_Enabled);
+    setChk('pkgLongTermEnabled', pkg.LongTerm_Enabled);
+    setVal('pkgMinStay', pkg.Min_Stay || 1);
+    setVal('pkgMaxStay', pkg.Max_Stay || 365);
+    setVal('pkgMealCharge', pkg.Meal_Charge || 0);
+    setVal('pkgHousekeepingCharge', pkg.Housekeeping_Charge || 0);
+    setVal('pkgExtraServiceCharge', pkg.Extra_Service_Charge || 0);
+    setVal('pkgCancellationPolicy', pkg.Cancellation_Policy || '');
+    setChk('pkgPartnerActiveToggle', pkg.Partner_Active !== 'false');
+
+    const statusBadge = document.getElementById('pkgApprovalBadge');
+    if (statusBadge) {
+      const st = pkg.Approval_Status || 'Not Configured';
+      statusBadge.textContent = st;
+      statusBadge.className = 'badge ' + (st === 'Approved' ? 'badge-success' : st === 'Rejected' ? 'badge-danger' : 'badge-warning');
+    }
+    const adminBadge = document.getElementById('pkgAdminMasterBadge');
+    if (adminBadge) {
+      const admOn = String(pkg.Admin_Active || 'true').toLowerCase() === 'true';
+      adminBadge.textContent = admOn ? 'Admin: ON' : 'Admin: OFF (Paused by Admin)';
+      adminBadge.className = 'badge ' + (admOn ? 'badge-success' : 'badge-danger');
+    }
+    const rejAlert = document.getElementById('pkgRejectionAlert');
+    if (rejAlert) {
+      if (pkg.Approval_Status === 'Rejected' && pkg.Rejection_Reason) {
+        rejAlert.style.display = 'block';
+        rejAlert.textContent = `Rejected by Admin: ${pkg.Rejection_Reason}`;
+      } else {
+        rejAlert.style.display = 'none';
+      }
+    }
+  } catch (err) {
+    console.warn('Error loading partner stay package:', err);
   }
 }
 

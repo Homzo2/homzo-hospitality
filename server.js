@@ -54,11 +54,12 @@ const fileToSheetMap = {
   'applications_database.csv': 'Applications',
   'customers_database.csv': 'Customers',
   'payouts_database.csv': 'Payouts',
-  'blogs_database.csv': 'Blogs'
+  'blogs_database.csv': 'Blogs',
+  'stay_packages_database.csv': 'StayPackages'
 };
 
 const sheetToHeadersMap = {
-  'Clients': ['ID', 'Name', 'Email', 'Phone', 'DOB', 'Persons', 'Guest_Type', 'Property', 'Check_In', 'Check_Out', 'Notes', 'Status', 'Date_Added', 'Payment_Status', 'Payment_ID', 'Transaction_Ref', 'Customer_ID'],
+  'Clients': ['ID', 'Name', 'Email', 'Phone', 'DOB', 'Persons', 'Guest_Type', 'Property', 'Check_In', 'Check_Out', 'Notes', 'Status', 'Date_Added', 'Payment_Status', 'Payment_ID', 'Transaction_Ref', 'Customer_ID', 'Booking_Mode', 'Nights', 'Package_Type', 'Total_Amount'],
   'Properties': ['ID', 'Name', 'Location', 'Type', 'Price', 'Beds', 'Baths', 'Area', 'Image', 'Status', 'Date_Added', 'Inventory'],
   'Inquiries': ['ID', 'Name', 'Email', 'Type', 'Message', 'Date_Added'],
   'Reviews': ['ID', 'Name', 'Email', 'Rating', 'Review', 'Status', 'Date_Added', 'Reply'],
@@ -81,7 +82,8 @@ const sheetToHeadersMap = {
   'Applications': ['ID', 'Job_ID', 'Name', 'Email', 'Phone', 'Resume', 'Cover_Letter', 'Status', 'Applied_At'],
   'Customers': ['ID', 'Name', 'Email', 'Password', 'Phone', 'Status', 'Date_Created'],
   'Payouts': ['ID', 'Partner', 'Amount', 'Date', 'Status'],
-  'Blogs': ['ID', 'Type', 'Title', 'Author', 'Badge', 'Description', 'Article_Body', 'Photo_Url', 'Video_Url', 'Thumbnail_Url', 'Likes', 'Created_At']
+  'Blogs': ['ID', 'Type', 'Title', 'Author', 'Badge', 'Description', 'Article_Body', 'Photo_Url', 'Video_Url', 'Thumbnail_Url', 'Likes', 'Created_At'],
+  'StayPackages': ['ID', 'Property_ID', 'Property_Name', 'Partner_Email', 'Normal_Rate', 'Extended_Rate', 'Monthly_Rate', 'LongTerm_Rate', 'Extended_Enabled', 'Monthly_Enabled', 'LongTerm_Enabled', 'Min_Stay', 'Max_Stay', 'Meal_Charge', 'Housekeeping_Charge', 'Extra_Service_Charge', 'Cancellation_Policy', 'Partner_Active', 'Admin_Active', 'Approval_Status', 'Rejection_Reason', 'Updated_At', 'Approved_By', 'Approved_At']
 };
 
 function initGoogleSheets() {
@@ -451,6 +453,7 @@ const cityApprovalQueueDbPath = path.resolve(__dirname, 'city_approval_queue_dat
 const customersDbPath = path.resolve(__dirname, 'customers_database.csv');
 const payoutsDbPath = path.resolve(__dirname, 'payouts_database.csv');
 const blogsDbPath = path.resolve(__dirname, 'blogs_database.csv');
+const stayPackagesDbPath = path.resolve(__dirname, 'stay_packages_database.csv');
 
 // Utility to parse Excel serial dates or Date objects to YYYY-MM-DD strings
 function parseExcelDate(val) {
@@ -534,7 +537,8 @@ const {
   Application,
   Customer,
   Payout,
-  Blog
+  Blog,
+  StayPackage
 } = require('./db');
 
 const jwt = require('jsonwebtoken');
@@ -921,7 +925,8 @@ const fileToModelMap = {
   'applications_database.csv': Application,
   'customers_database.csv': Customer,
   'payouts_database.csv': Payout,
-  'blogs_database.csv': Blog
+  'blogs_database.csv': Blog,
+  'stay_packages_database.csv': StayPackage
 };
 
 const writeQueue = {};
@@ -2988,6 +2993,189 @@ app.post('/api/partner/pricing/:propId', authenticateToken, requireRole('partner
   res.json({ success: true, message: 'Pricing and availability calendar saved successfully.' });
 });
 
+// ─── SMART STAY PACKAGES API (Customer / Partner / Admin) ───
+
+// Public: Real-time quote for Smart Stay mode & pricing
+app.post('/api/smart-stay/quote', (req, res) => {
+  const { property, checkin, checkout, guest_type, persons } = req.body || {};
+  const quote = calculateSmartStayQuote({
+    propertyName: property,
+    checkin,
+    checkout,
+    guestType: guest_type,
+    persons: parseInt(persons, 10) || 1
+  });
+  res.json(quote);
+});
+
+// Public: List only approved & active (Partner ON + Admin ON) property packages
+app.get('/api/smart-stay/packages', (req, res) => {
+  const stayPackages = readExcelDb(stayPackagesDbPath);
+  const live = stayPackages.filter(p =>
+    String(p.Approval_Status || '').toLowerCase() === 'approved' &&
+    String(p.Partner_Active || 'false').toLowerCase() === 'true' &&
+    String(p.Admin_Active || 'false').toLowerCase() === 'true'
+  );
+  res.json(live);
+});
+
+// Partner: Get Smart Stay package config for one assigned property
+app.get('/api/partner/stay-packages/:propId', authenticateToken, requireRole('partner'), (req, res) => {
+  const propId = parseInt(req.params.propId, 10);
+  if (!req.user.assignedProperties.includes(String(propId))) {
+    return res.status(403).json({ error: 'Access denied. Property not assigned to your account.' });
+  }
+  const properties = readExcelDb(propertiesDbPath);
+  const prop = properties.find(p => parseInt(p.ID, 10) === propId) || {};
+  const stayPackages = readExcelDb(stayPackagesDbPath);
+  const existing = stayPackages.find(s => parseInt(s.Property_ID, 10) === propId);
+
+  res.json(existing || {
+    Property_ID: propId,
+    Property_Name: prop.Name || '',
+    Partner_Email: req.user.email,
+    Normal_Rate: parseInt(prop.Price, 10) || 0,
+    Extended_Rate: 0,
+    Monthly_Rate: 0,
+    LongTerm_Rate: 0,
+    Extended_Enabled: 'false',
+    Monthly_Enabled: 'false',
+    LongTerm_Enabled: 'false',
+    Min_Stay: 1,
+    Max_Stay: 365,
+    Meal_Charge: 0,
+    Housekeeping_Charge: 0,
+    Extra_Service_Charge: 0,
+    Cancellation_Policy: 'Free cancellation up to 24 hours before check-in.',
+    Partner_Active: 'true',
+    Admin_Active: 'true',
+    Approval_Status: 'Not Configured',
+    Rejection_Reason: ''
+  });
+});
+
+// Partner: Save/Update Smart Stay package for one assigned property (triggers Pending Approval)
+app.post('/api/partner/stay-packages/:propId', authenticateToken, requireRole('partner'), (req, res) => {
+  const propId = parseInt(req.params.propId, 10);
+  if (!req.user.assignedProperties.includes(String(propId))) {
+    return res.status(403).json({ error: 'Access denied. You can only configure packages for your own property.' });
+  }
+  const properties = readExcelDb(propertiesDbPath);
+  const prop = properties.find(p => parseInt(p.ID, 10) === propId);
+  if (!prop) {
+    return res.status(404).json({ error: 'Property not found.' });
+  }
+
+  const {
+    normalRate, extendedRate, monthlyRate, longTermRate,
+    extendedEnabled, monthlyEnabled, longTermEnabled,
+    minStay, maxStay, mealCharge, housekeepingCharge, extraServiceCharge,
+    cancellationPolicy, partnerActive
+  } = req.body || {};
+
+  const stayPackages = readExcelDb(stayPackagesDbPath);
+  const idx = stayPackages.findIndex(s => parseInt(s.Property_ID, 10) === propId);
+  const nextId = stayPackages.length > 0 ? Math.max(...stayPackages.map(s => parseInt(s.ID, 10) || 0)) + 1 : 1;
+
+  const record = {
+    ID: idx !== -1 ? stayPackages[idx].ID : nextId,
+    Property_ID: propId,
+    Property_Name: prop.Name,
+    Partner_Email: req.user.email,
+    Normal_Rate: Math.max(0, parseInt(normalRate, 10) || 0),
+    Extended_Rate: Math.max(0, parseInt(extendedRate, 10) || 0),
+    Monthly_Rate: Math.max(0, parseInt(monthlyRate, 10) || 0),
+    LongTerm_Rate: Math.max(0, parseInt(longTermRate, 10) || 0),
+    Extended_Enabled: extendedEnabled ? 'true' : 'false',
+    Monthly_Enabled: monthlyEnabled ? 'true' : 'false',
+    LongTerm_Enabled: longTermEnabled ? 'true' : 'false',
+    Min_Stay: Math.max(1, parseInt(minStay, 10) || 1),
+    Max_Stay: Math.max(1, parseInt(maxStay, 10) || 365),
+    Meal_Charge: Math.max(0, parseInt(mealCharge, 10) || 0),
+    Housekeeping_Charge: Math.max(0, parseInt(housekeepingCharge, 10) || 0),
+    Extra_Service_Charge: Math.max(0, parseInt(extraServiceCharge, 10) || 0),
+    Cancellation_Policy: String(cancellationPolicy || 'Standard HOMZO cancellation policy.'),
+    Partner_Active: partnerActive === false || partnerActive === 'false' ? 'false' : 'true',
+    Admin_Active: idx !== -1 ? (stayPackages[idx].Admin_Active || 'true') : 'true',
+    Approval_Status: 'Pending Approval',
+    Rejection_Reason: '',
+    Updated_At: new Date().toISOString(),
+    Approved_By: idx !== -1 ? (stayPackages[idx].Approved_By || '') : '',
+    Approved_At: idx !== -1 ? (stayPackages[idx].Approved_At || '') : ''
+  };
+
+  if (idx !== -1) {
+    stayPackages[idx] = record;
+  } else {
+    stayPackages.push(record);
+  }
+  writeExcelDb(stayPackagesDbPath, 'StayPackages', stayPackages);
+  logAction(req.user.email, 'partner', 'update_stay_package', `Submitted Smart Stay package for property ${prop.Name} (#${propId}) for admin approval`, req);
+  res.json({ success: true, package: record, message: 'Package saved and submitted for Admin Approval.' });
+});
+
+// Partner: Toggle own package ON/OFF without resetting approval
+app.post('/api/partner/stay-packages/:propId/toggle', authenticateToken, requireRole('partner'), (req, res) => {
+  const propId = parseInt(req.params.propId, 10);
+  if (!req.user.assignedProperties.includes(String(propId))) {
+    return res.status(403).json({ error: 'Access denied.' });
+  }
+  const stayPackages = readExcelDb(stayPackagesDbPath);
+  const idx = stayPackages.findIndex(s => parseInt(s.Property_ID, 10) === propId);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Please save package rates first before toggling.' });
+  }
+  const active = req.body && (req.body.active === true || req.body.active === 'true');
+  stayPackages[idx].Partner_Active = active ? 'true' : 'false';
+  stayPackages[idx].Updated_At = new Date().toISOString();
+  writeExcelDb(stayPackagesDbPath, 'StayPackages', stayPackages);
+  logAction(req.user.email, 'partner', 'toggle_stay_package', `Set Partner_Active=${stayPackages[idx].Partner_Active} for property ID ${propId}`, req);
+  res.json({ success: true, partnerActive: stayPackages[idx].Partner_Active === 'true', package: stayPackages[idx] });
+});
+
+// Admin: List all property Smart Stay packages
+app.get('/api/admin/stay-packages', authenticateToken, requireRole('super_admin'), (req, res) => {
+  const stayPackages = readExcelDb(stayPackagesDbPath);
+  res.json(stayPackages);
+});
+
+// Admin: Approve or Reject a property Smart Stay package
+app.post('/api/admin/stay-packages/:id/approve', authenticateToken, requireRole('super_admin'), (req, res) => {
+  const pkgId = parseInt(req.params.id, 10);
+  const { status, reason } = req.body || {};
+  if (!['Approved', 'Rejected'].includes(status)) {
+    return res.status(400).json({ error: 'Status must be Approved or Rejected.' });
+  }
+  const stayPackages = readExcelDb(stayPackagesDbPath);
+  const idx = stayPackages.findIndex(s => parseInt(s.ID, 10) === pkgId);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Stay package not found.' });
+  }
+  stayPackages[idx].Approval_Status = status;
+  stayPackages[idx].Rejection_Reason = status === 'Rejected' ? String(reason || 'Rejected by Admin') : '';
+  stayPackages[idx].Approved_By = req.user.email;
+  stayPackages[idx].Approved_At = new Date().toISOString();
+  writeExcelDb(stayPackagesDbPath, 'StayPackages', stayPackages);
+  logAction(req.user.email, 'super_admin', 'approve_stay_package', `${status} Smart Stay package #${pkgId} (${stayPackages[idx].Property_Name})`, req);
+  res.json({ success: true, package: stayPackages[idx] });
+});
+
+// Admin: Master ON/OFF toggle for a property's Smart Stay package
+app.post('/api/admin/stay-packages/:id/toggle', authenticateToken, requireRole('super_admin'), (req, res) => {
+  const pkgId = parseInt(req.params.id, 10);
+  const stayPackages = readExcelDb(stayPackagesDbPath);
+  const idx = stayPackages.findIndex(s => parseInt(s.ID, 10) === pkgId);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Stay package not found.' });
+  }
+  const active = req.body && (req.body.active === true || req.body.active === 'true');
+  stayPackages[idx].Admin_Active = active ? 'true' : 'false';
+  stayPackages[idx].Updated_At = new Date().toISOString();
+  writeExcelDb(stayPackagesDbPath, 'StayPackages', stayPackages);
+  logAction(req.user.email, 'super_admin', 'toggle_stay_package', `Admin set Admin_Active=${stayPackages[idx].Admin_Active} for package #${pkgId}`, req);
+  res.json({ success: true, adminActive: stayPackages[idx].Admin_Active === 'true', package: stayPackages[idx] });
+});
+
 // Get bookings for assigned properties
 app.get('/api/partner/bookings', authenticateToken, requireRole('partner'), (req, res) => {
   const assigned = req.user.assignedProperties;
@@ -3545,109 +3733,196 @@ app.put('/api/partner/notifications/:id/read', authenticateToken, requireRole('p
 
 // ─── GUESTS / CLIENTS API ───
 
-// Helper to calculate invoice breakdown
-function calculateInvoiceDetails(client) {
-  const gt = (client.Guest_Type || 'Unknown').toLowerCase();
-  let baseRate = 2000;
-  let isMonthly = false;
+// ─── SMART STAY BOOKING ENGINE ───
 
-  let propertyRate = 0;
-  if (client.Property) {
-    const propNameLower = String(client.Property).trim().toLowerCase();
-    const properties = readExcelDb(propertiesDbPath);
-    const matchedProp = properties.find(
-      p => p && p.Name && String(p.Name).trim().toLowerCase() === propNameLower
-    );
-    if (matchedProp && matchedProp.Price !== undefined && matchedProp.Price !== null) {
-      const parsed = parseInt(String(matchedProp.Price).replace(/[^0-9]/g, ''), 10);
-      if (!isNaN(parsed) && parsed > 0) {
-        propertyRate = parsed;
-      }
+function detectBookingMode(nights) {
+  const n = Math.max(1, parseInt(nights, 10) || 1);
+  if (n >= 90) {
+    return { mode: 'longterm', label: 'Long-Term Stay Package', packageType: 'Long-Term Stay (90+ Nights)', tier: 'longterm' };
+  }
+  if (n >= 30) {
+    return { mode: 'monthly', label: 'Monthly Stay Package', packageType: 'Monthly Stay (30-89 Nights)', tier: 'monthly' };
+  }
+  if (n >= 16) {
+    return { mode: 'extended', label: 'Extended Stay Package', packageType: 'Extended Stay (16-29 Nights)', tier: 'extended' };
+  }
+  return { mode: 'normal', label: 'Normal Booking', packageType: 'Normal Stay (1-15 Nights)', tier: 'normal' };
+}
+
+function getPropertyAndLivePackage(propertyName) {
+  const properties = readExcelDb(propertiesDbPath);
+  const propNameLower = String(propertyName || '').trim().toLowerCase();
+  const matchedProp = properties.find(
+    p => p && p.Name && String(p.Name).trim().toLowerCase() === propNameLower
+  );
+  if (!matchedProp) return { property: null, pkg: null, isLive: false };
+
+  const stayPackages = readExcelDb(stayPackagesDbPath);
+  const pkg = stayPackages.find(s => parseInt(s.Property_ID, 10) === parseInt(matchedProp.ID, 10)) || null;
+  const isLive = Boolean(
+    pkg &&
+    String(pkg.Approval_Status || '').toLowerCase() === 'approved' &&
+    String(pkg.Partner_Active || 'false').toLowerCase() === 'true' &&
+    String(pkg.Admin_Active || 'false').toLowerCase() === 'true'
+  );
+  return { property: matchedProp, pkg, isLive };
+}
+
+function calculateSmartStayQuote({ propertyName, checkin, checkout, guestType, persons = 1 }) {
+  const checkinVal = parseExcelDate(checkin);
+  const checkoutVal = parseExcelDate(checkout);
+  const checkinDate = new Date(checkinVal);
+  const checkoutDate = new Date(checkoutVal);
+  const diffTime = checkoutDate - checkinDate;
+  const nights = (!checkinVal || !checkoutVal || isNaN(diffTime) || diffTime <= 0)
+    ? 1
+    : Math.max(1, Math.round(diffTime / (1000 * 60 * 60 * 24)));
+
+  const modeInfo = detectBookingMode(nights);
+  const { property, pkg, isLive } = getPropertyAndLivePackage(propertyName);
+
+  let propertyBasePrice = 0;
+  if (property && property.Price !== undefined && property.Price !== null) {
+    const parsed = parseInt(String(property.Price).replace(/[^0-9]/g, ''), 10);
+    if (!isNaN(parsed) && parsed > 0) propertyBasePrice = parsed;
+  }
+
+  // Fallback by guest category only if property price is unavailable
+  const gt = String(guestType || 'Unknown').toLowerCase();
+  let fallbackRate = 2000;
+  if (gt.includes('student')) fallbackRate = 5000;
+  else if (gt.includes('employee') || gt.includes('corporate')) fallbackRate = 12000;
+  else if (gt.includes('tourist')) fallbackRate = 3000;
+  else if (gt.includes('foreigner')) fallbackRate = 4000;
+  else if (gt.includes('couple')) fallbackRate = 4500;
+  else if (gt.includes('family')) fallbackRate = 4000;
+
+  const normalRate = (isLive && parseInt(pkg.Normal_Rate, 10) > 0)
+    ? parseInt(pkg.Normal_Rate, 10)
+    : (propertyBasePrice > 0 ? propertyBasePrice : fallbackRate);
+
+  let activePerNightRate = normalRate;
+  let packageApplied = false;
+  let packageTierLabel = modeInfo.label;
+
+  if (isLive && modeInfo.mode !== 'normal') {
+    if (modeInfo.mode === 'extended' && String(pkg.Extended_Enabled) === 'true' && parseInt(pkg.Extended_Rate, 10) > 0) {
+      activePerNightRate = parseInt(pkg.Extended_Rate, 10);
+      packageApplied = true;
+    } else if (modeInfo.mode === 'monthly' && String(pkg.Monthly_Enabled) === 'true' && parseInt(pkg.Monthly_Rate, 10) > 0) {
+      activePerNightRate = parseInt(pkg.Monthly_Rate, 10);
+      packageApplied = true;
+    } else if (modeInfo.mode === 'longterm' && String(pkg.LongTerm_Enabled) === 'true' && parseInt(pkg.LongTerm_Rate, 10) > 0) {
+      activePerNightRate = parseInt(pkg.LongTerm_Rate, 10);
+      packageApplied = true;
     }
   }
 
-  if (propertyRate > 0) {
-    baseRate = propertyRate;
-    isMonthly = false;
-  } else if (gt.includes('student')) { baseRate = 5000; isMonthly = true; }
-  else if (gt.includes('employee')) { baseRate = 12000; isMonthly = true; }
-  else if (gt.includes('tourist')) { baseRate = 3000; }
-  else if (gt.includes('foreigner')) { baseRate = 4000; }
-  else if (gt.includes('couple')) { baseRate = 4500; }
-  
-  const checkinVal = parseExcelDate(client.Check_In);
-  const checkoutVal = parseExcelDate(client.Check_Out);
-  const checkinDate = new Date(checkinVal);
-  const checkoutDate = new Date(checkoutVal);
-  
-  const diffTime = Math.abs(checkoutDate - checkinDate);
-  const diffDays = isNaN(diffTime) ? 1 : Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
-  
-  let quantity = diffDays;
-  let rateText = `₹${baseRate}/night`;
-  
+  // Stay duration restriction check (only enforced when live package has restrictions)
+  const minStay = isLive ? (parseInt(pkg.Min_Stay, 10) || 1) : 1;
+  const maxStay = isLive ? (parseInt(pkg.Max_Stay, 10) || 365) : 365;
+  const stayEligible = nights >= minStay && nights <= maxStay;
+
   let occupancySurge = false;
-  if (client.Property) {
-    const availability = checkPropertyAvailability(client.Property, checkinVal, checkoutVal);
+  let availability = { available: true };
+  if (propertyName) {
+    availability = checkPropertyAvailability(propertyName, checkinVal, checkoutVal);
     if (availability && availability.availableRooms !== undefined && availability.availableRooms <= 3) {
       occupancySurge = true;
     }
   }
 
-  let totalDailyBase = 0;
-  let activeSurges = [];
-
-  if (!isMonthly) {
-    let current = new Date(checkinDate);
-    for (let i = 0; i < diffDays; i++) {
-      let dayRate = baseRate;
-      let dayOfWeek = current.getDay(); // 5 = Friday, 6 = Saturday
-      
+  let totalRoomBase = 0;
+  const activeSurges = [];
+  if (modeInfo.mode === 'normal' && checkinVal && checkoutVal && !isNaN(checkinDate.getTime())) {
+    const current = new Date(checkinDate);
+    for (let i = 0; i < nights; i++) {
+      let dayRate = activePerNightRate;
+      const dayOfWeek = current.getDay();
       if (dayOfWeek === 5 || dayOfWeek === 6) {
         dayRate = Math.round(dayRate * 1.20);
-        if (!activeSurges.includes('Weekend +20%')) {
-          activeSurges.push('Weekend +20%');
-        }
+        if (!activeSurges.includes('Weekend +20%')) activeSurges.push('Weekend +20%');
       }
-      
       if (occupancySurge) {
         dayRate = Math.round(dayRate * 1.15);
-        if (!activeSurges.includes('Occupancy Surge +15%')) {
-          activeSurges.push('Occupancy Surge +15%');
-        }
+        if (!activeSurges.includes('Occupancy Surge +15%')) activeSurges.push('Occupancy Surge +15%');
       }
-      
-      totalDailyBase += dayRate;
+      totalRoomBase += dayRate;
       current.setDate(current.getDate() + 1);
     }
   } else {
-    let monthlyRate = baseRate;
-    if (occupancySurge) {
-      monthlyRate = Math.round(monthlyRate * 1.15);
-      activeSurges.push('Occupancy Surge +15%');
-    }
-    const months = Math.max(1, Math.ceil(diffDays / 30));
-    quantity = months;
-    rateText = `₹${baseRate}/month`;
-    totalDailyBase = monthlyRate * months;
+    totalRoomBase = activePerNightRate * nights;
   }
-  
-  const subtotal = totalDailyBase;
-  const gst = Math.round(subtotal * 0.18); // 18% GST
-  const serviceCharge = Math.round(subtotal * 0.05); // 5% Service Charge
+
+  const standardBaseline = normalRate * nights;
+  const discountAmount = packageApplied && standardBaseline > totalRoomBase
+    ? (standardBaseline - totalRoomBase)
+    : 0;
+
+  const mealCharge = (isLive && packageApplied) ? (parseInt(pkg.Meal_Charge, 10) || 0) : 0;
+  const housekeepingCharge = (isLive && packageApplied) ? (parseInt(pkg.Housekeeping_Charge, 10) || 0) : 0;
+  const extraServiceCharge = (isLive && packageApplied) ? (parseInt(pkg.Extra_Service_Charge, 10) || 0) : 0;
+
+  const subtotal = totalRoomBase + mealCharge + housekeepingCharge + extraServiceCharge;
+  const gst = Math.round(subtotal * 0.18);
+  const serviceCharge = Math.round(subtotal * 0.05);
   const total = subtotal + gst + serviceCharge;
-  
-  const finalRateText = activeSurges.length > 0 ? `${rateText} (${activeSurges.join(', ')})` : rateText;
 
   return {
-    baseRate,
-    rateText: finalRateText,
-    quantity,
-    quantityUnit: isMonthly ? 'month(s)' : 'night(s)',
+    nights,
+    bookingMode: modeInfo.mode,
+    modeLabel: packageTierLabel,
+    packageType: packageApplied ? modeInfo.packageType : (modeInfo.mode === 'normal' ? 'Normal Stay (1-15 Nights)' : `${modeInfo.label} (Standard Rate)`),
+    packageApplied,
+    stayEligible,
+    minStay,
+    maxStay,
+    propertyId: property ? property.ID : null,
+    propertyName: property ? property.Name : (propertyName || 'General Booking'),
+    baseRate: activePerNightRate,
+    normalRate,
+    rateText: activeSurges.length > 0
+      ? `₹${activePerNightRate}/night (${activeSurges.join(', ')})`
+      : `₹${activePerNightRate}/night`,
+    quantity: nights,
+    quantityUnit: 'night(s)',
+    roomSubtotal: totalRoomBase,
+    discountAmount,
+    mealCharge,
+    housekeepingCharge,
+    extraServiceCharge,
     subtotal,
     gst,
     serviceCharge,
-    total
+    total,
+    cancellationPolicy: (isLive && pkg && pkg.Cancellation_Policy) ? pkg.Cancellation_Policy : 'Standard HOMZO cancellation policy applies.',
+    available: availability.available !== false,
+    availableRooms: availability.availableRooms
+  };
+}
+
+// Helper to calculate invoice breakdown
+function calculateInvoiceDetails(client) {
+  const quote = calculateSmartStayQuote({
+    propertyName: client.Property,
+    checkin: client.Check_In,
+    checkout: client.Check_Out,
+    guestType: client.Guest_Type,
+    persons: client.Persons || 1
+  });
+  return {
+    baseRate: quote.baseRate,
+    rateText: quote.rateText,
+    quantity: quote.quantity,
+    quantityUnit: quote.quantityUnit,
+    subtotal: quote.subtotal,
+    gst: quote.gst,
+    serviceCharge: quote.serviceCharge,
+    total: quote.total,
+    bookingMode: quote.bookingMode,
+    modeLabel: quote.modeLabel,
+    packageType: quote.packageType,
+    discountAmount: quote.discountAmount
   };
 }
 
@@ -3842,6 +4117,20 @@ app.post('/api/guests', (req, res) => {
     return res.status(400).json({ error: `Sorry! ${property} is fully booked / sold out for the selected dates.` });
   }
 
+  // Server-side Smart Stay quote & stay-duration validation
+  const smartQuote = calculateSmartStayQuote({
+    propertyName: property,
+    checkin,
+    checkout,
+    guestType: guest_type,
+    persons: numPersons
+  });
+  if (!smartQuote.stayEligible) {
+    return res.status(400).json({
+      error: `Selected stay (${smartQuote.nights} nights) does not meet this property's stay requirement (${smartQuote.minStay}–${smartQuote.maxStay} nights).`
+    });
+  }
+
   const clientsData = readExcelDb(clientsDbPath);
   
   let newId = 1;
@@ -3866,7 +4155,11 @@ app.post('/api/guests', (req, res) => {
     Payment_Status: paymentStatus || 'Unpaid',
     Payment_ID: paymentId || '',
     Transaction_Ref: transactionRef || '',
-    Customer_ID: customerId || ''
+    Customer_ID: customerId || '',
+    Booking_Mode: smartQuote.bookingMode,
+    Nights: smartQuote.nights,
+    Package_Type: smartQuote.packageType,
+    Total_Amount: smartQuote.total
   };
 
   clientsData.push(newClient);
@@ -3937,7 +4230,11 @@ app.get('/api/guests', authenticateToken, requireRole('super_admin'), (req, res)
     created_at: c.Date_Added,
     payment_status: c.Payment_Status || 'Unpaid',
     payment_id: c.Payment_ID || '',
-    transaction_ref: c.Transaction_Ref || ''
+    transaction_ref: c.Transaction_Ref || '',
+    booking_mode: c.Booking_Mode || 'normal',
+    nights: parseInt(c.Nights, 10) || 1,
+    package_type: c.Package_Type || 'Normal Stay (1-15 Nights)',
+    total_amount: parseInt(c.Total_Amount, 10) || 0
   }));
   res.json(formattedData);
 });

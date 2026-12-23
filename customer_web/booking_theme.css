@@ -239,6 +239,47 @@
     color: #ffffff;
 }
 
+/* Smart Stay Dynamic Mode Preview Card */
+#bookingModal .smart-stay-preview {
+    background: rgba(226, 158, 37, 0.08);
+    border: 1px solid rgba(226, 158, 37, 0.35);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 15px;
+    color: #f8fafc;
+}
+
+#bookingModal .smart-stay-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+#bookingModal .smart-stay-badge {
+    background: var(--book-gold);
+    color: #0b2228;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+#bookingModal .smart-stay-nights {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--book-gold);
+}
+
+#bookingModal .smart-stay-breakdown {
+    font-size: 0.8rem;
+    color: #cbd5e1;
+    line-height: 1.5;
+}
+
 /* Readonly fields styling */
 #bookingModal .form-control[readonly] {
     background-color: rgba(255, 255, 255, 0.02) !important;

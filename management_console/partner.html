@@ -1713,6 +1713,85 @@
               </div>
               <button class="btn btn-primary btn-sm" style="margin-top:14px;" id="savePricingBtn">Save Adjustments</button>
             </div>
+
+            <!-- Smart Stay Packages & Long-Stay Pricing (Property-Scoped + ON/OFF + Admin Approval) -->
+            <div class="card" id="partnerSmartStayCard">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
+                <div>
+                  <h4 style="margin:0;"><i class="fa-solid fa-layer-group" style="color:var(--hz-gold); margin-right:8px;"></i>Smart Stay Packages (This Property Only)</h4>
+                  <span style="font-size:0.75rem; color:var(--text-muted);">Configure Normal, Extended (16–29d), Monthly (30–89d) & Long-Term (90+d) rates. Requires Admin Approval before going live.</span>
+                </div>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                  <span id="pkgApprovalBadge" class="badge badge-warning">Not Configured</span>
+                  <span id="pkgAdminMasterBadge" class="badge badge-success">Admin: ON</span>
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-size:0.82rem; font-weight:600; background:rgba(255,255,255,0.04); padding:6px 12px; border-radius:8px; border:1px solid var(--border);">
+                    <input type="checkbox" id="pkgPartnerActiveToggle" checked>
+                    <span>Package ON/OFF</span>
+                  </label>
+                </div>
+              </div>
+              <div id="pkgRejectionAlert" style="display:none; background:rgba(239,68,68,0.12); border:1px solid rgba(239,68,68,0.35); color:#fca5a5; padding:10px 12px; border-radius:8px; margin-bottom:14px; font-size:0.82rem;"></div>
+
+              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap:14px;">
+                <div class="form-group">
+                  <label>Normal Rate (1–15 Nights) ₹/night</label>
+                  <input type="number" class="form-control" id="pkgNormalRate" min="0" placeholder="e.g. 2500">
+                </div>
+                <div class="form-group">
+                  <label style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>Extended (16–29 Nights) ₹/night</span>
+                    <input type="checkbox" id="pkgExtendedEnabled" title="Enable Extended Stay">
+                  </label>
+                  <input type="number" class="form-control" id="pkgExtendedRate" min="0" placeholder="e.g. 2100">
+                </div>
+                <div class="form-group">
+                  <label style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>Monthly (30–89 Nights) ₹/night</span>
+                    <input type="checkbox" id="pkgMonthlyEnabled" title="Enable Monthly Stay">
+                  </label>
+                  <input type="number" class="form-control" id="pkgMonthlyRate" min="0" placeholder="e.g. 1800">
+                </div>
+                <div class="form-group">
+                  <label style="display:flex; justify-content:space-between; align-items:center;">
+                    <span>Long-Term (90+ Nights) ₹/night</span>
+                    <input type="checkbox" id="pkgLongTermEnabled" title="Enable Long-Term Stay">
+                  </label>
+                  <input type="number" class="form-control" id="pkgLongTermRate" min="0" placeholder="e.g. 1500">
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap:14px; margin-top:10px;">
+                <div class="form-group">
+                  <label>Min Stay (Nights)</label>
+                  <input type="number" class="form-control" id="pkgMinStay" min="1" value="1">
+                </div>
+                <div class="form-group">
+                  <label>Max Stay (Nights)</label>
+                  <input type="number" class="form-control" id="pkgMaxStay" min="1" value="365">
+                </div>
+                <div class="form-group">
+                  <label>Meal Charge (₹)</label>
+                  <input type="number" class="form-control" id="pkgMealCharge" min="0" value="0">
+                </div>
+                <div class="form-group">
+                  <label>Housekeeping Charge (₹)</label>
+                  <input type="number" class="form-control" id="pkgHousekeepingCharge" min="0" value="0">
+                </div>
+                <div class="form-group">
+                  <label>Extra Service Charge (₹)</label>
+                  <input type="number" class="form-control" id="pkgExtraServiceCharge" min="0" value="0">
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-top:10px;">
+                <label>Cancellation & Refund Policy</label>
+                <input type="text" class="form-control" id="pkgCancellationPolicy" placeholder="Free cancellation up to 24 hours before check-in.">
+              </div>
+
+              <button class="btn btn-primary btn-sm" style="margin-top:10px;" id="saveSmartStayPkgBtn">
+                <i class="fa-solid fa-paper-plane"></i> Save & Submit for Admin Approval
+              </button>
+            </div>
             
             <div class="calendar-container">
               <div class="calendar-header">

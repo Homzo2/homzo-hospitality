@@ -266,11 +266,20 @@
             <input type="text" class="form-control" placeholder="Search bookings…" id="bookingSearch">
           </div>
           <select class="form-control" style="max-width:160px" id="bookingFilter">
-            <option value="all">All Types</option>
-            <option value="students">Students</option>
-            <option value="employees">Employees</option>
-            <option value="tourists">Tourists</option>
-            <option value="foreigners">Foreigners</option>
+            <option value="all">All Categories</option>
+            <option value="student">Student</option>
+            <option value="foreigner">Foreigner</option>
+            <option value="tourist">Tourist</option>
+            <option value="corporate">Corporate Employee</option>
+            <option value="couple">Couple</option>
+            <option value="family">Family</option>
+          </select>
+          <select class="form-control" style="max-width:170px" id="bookingModeFilter">
+            <option value="all">All Stay Modes</option>
+            <option value="normal">Normal (1–15d)</option>
+            <option value="extended">Extended (16–29d)</option>
+            <option value="monthly">Monthly (30–89d)</option>
+            <option value="longterm">Long-Term (90+d)</option>
           </select>
           <select class="form-control" style="max-width:160px" id="statusFilter">
             <option value="all">All Status</option>
@@ -279,15 +288,38 @@
             <option value="cancelled">Cancelled</option>
           </select>
         </div>
+        <div id="bookingModeSummary" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap:12px; margin-bottom:16px;"></div>
         <div class="card table-card">
           <table class="data-table">
             <thead>
               <tr>
                 <th>#ID</th><th>Guest</th><th>Type</th><th>Property</th>
-                <th>Check-In</th><th>Check-Out</th><th>Amount</th><th>Status</th><th>Actions</th>
+                <th>Check-In</th><th>Check-Out</th><th>Stay Mode</th><th>Amount</th><th>Status</th><th>Actions</th>
               </tr>
             </thead>
             <tbody id="bookingsTbody"></tbody>
+          </table>
+        </div>
+
+        <!-- Smart Stay Package Approvals & Master ON/OFF Control -->
+        <div class="card table-card" style="margin-top:24px;">
+          <div class="table-header" style="display:flex; justify-content:space-between; align-items:center; padding:16px 20px; border-bottom:1px solid var(--border);">
+            <div>
+              <h4 style="margin:0;"><i class="fa-solid fa-layer-group" style="color:var(--primary); margin-right:8px;"></i>Smart Stay Package Approvals & Master Control</h4>
+              <span style="font-size:0.78rem; color:var(--text-muted);">Approve partner-configured property packages before they go live, or toggle Admin Master ON/OFF.</span>
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="loadAdminStayPackages()"><i class="fa-solid fa-rotate"></i> Refresh</button>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Property</th><th>Partner</th><th>Rates (N / Ext / Mo / LT)</th>
+                <th>Partner</th><th>Admin Master</th><th>Approval</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="adminStayPackagesTbody">
+              <tr><td colspan="7" style="text-align:center; padding:20px; color:var(--text-muted);">Loading stay packages…</td></tr>
+            </tbody>
           </table>
         </div>
       </div>

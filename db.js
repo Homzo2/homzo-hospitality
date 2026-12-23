@@ -63,7 +63,11 @@ const Client = sequelize.define('Client', {
   Payment_Status: { type: DataTypes.STRING, defaultValue: 'Unpaid' },
   Payment_ID: { type: DataTypes.STRING },
   Transaction_Ref: { type: DataTypes.STRING },
-  Customer_ID: { type: DataTypes.STRING }
+  Customer_ID: { type: DataTypes.STRING },
+  Booking_Mode: { type: DataTypes.STRING, defaultValue: 'normal' },
+  Nights: { type: DataTypes.INTEGER, defaultValue: 1 },
+  Package_Type: { type: DataTypes.STRING },
+  Total_Amount: { type: DataTypes.INTEGER, defaultValue: 0 }
 }, { tableName: 'Clients', timestamps: false });
 
 const Property = sequelize.define('Property', {
@@ -406,6 +410,33 @@ const Blog = sequelize.define('Blog', {
   Created_At: { type: DataTypes.STRING }
 }, { tableName: 'Blogs', timestamps: false });
 
+const StayPackage = sequelize.define('StayPackage', {
+  ID: { type: DataTypes.INTEGER, primaryKey: true, autoIncrement: true },
+  Property_ID: { type: DataTypes.INTEGER, allowNull: false },
+  Property_Name: { type: DataTypes.STRING },
+  Partner_Email: { type: DataTypes.STRING },
+  Normal_Rate: { type: DataTypes.INTEGER, defaultValue: 0 },
+  Extended_Rate: { type: DataTypes.INTEGER, defaultValue: 0 },
+  Monthly_Rate: { type: DataTypes.INTEGER, defaultValue: 0 },
+  LongTerm_Rate: { type: DataTypes.INTEGER, defaultValue: 0 },
+  Extended_Enabled: { type: DataTypes.STRING, defaultValue: 'true' },
+  Monthly_Enabled: { type: DataTypes.STRING, defaultValue: 'true' },
+  LongTerm_Enabled: { type: DataTypes.STRING, defaultValue: 'true' },
+  Min_Stay: { type: DataTypes.INTEGER, defaultValue: 1 },
+  Max_Stay: { type: DataTypes.INTEGER, defaultValue: 365 },
+  Meal_Charge: { type: DataTypes.INTEGER, defaultValue: 0 },
+  Housekeeping_Charge: { type: DataTypes.INTEGER, defaultValue: 0 },
+  Extra_Service_Charge: { type: DataTypes.INTEGER, defaultValue: 0 },
+  Cancellation_Policy: { type: DataTypes.TEXT },
+  Partner_Active: { type: DataTypes.STRING, defaultValue: 'true' },
+  Admin_Active: { type: DataTypes.STRING, defaultValue: 'true' },
+  Approval_Status: { type: DataTypes.STRING, defaultValue: 'Pending Approval' },
+  Rejection_Reason: { type: DataTypes.TEXT },
+  Updated_At: { type: DataTypes.STRING },
+  Approved_By: { type: DataTypes.STRING },
+  Approved_At: { type: DataTypes.STRING }
+}, { tableName: 'StayPackages', timestamps: false });
+
 // Helper mapping for seed script
 const fileToModelMap = {
   'clients_database.csv': Client,
@@ -431,7 +462,8 @@ const fileToModelMap = {
   'applications_database.csv': Application,
   'customers_database.csv': Customer,
   'payouts_database.csv': Payout,
-  'blogs_database.csv': Blog
+  'blogs_database.csv': Blog,
+  'stay_packages_database.csv': StayPackage
 };
 
 // Read Excel / CSV DB Helper (copied from server.js legacy helper)
@@ -572,7 +604,7 @@ async function initDb() {
         [Client, Property, Inquiry, Review, Partner, AuditLog, Ticket,
          Notification, PartnerMeta, Task, City, Pipeline, StatusHistory,
          ApprovalQueue, Role, Permission, User, Changelog, Employee,
-         Job, Application, Customer, Payout, Blog].forEach(m => {
+         Job, Application, Customer, Payout, Blog, StayPackage].forEach(m => {
           if (m && m.sequelize) {
             Object.defineProperty(m, 'sequelize', { value: sequelize, configurable: true });
           }
@@ -629,6 +661,18 @@ async function initDb() {
           await sequelize.query(`ALTER TABLE Users ADD COLUMN ${col} ${colType};`).catch(() => {});
         }
       }
+      const [cCols] = await sequelize.query("PRAGMA table_info(Clients);");
+      const cColNames = cCols.map(c => c.name);
+      for (const [col, colType] of [
+        ['Booking_Mode', 'TEXT DEFAULT "normal"'],
+        ['Nights', 'INTEGER DEFAULT 1'],
+        ['Package_Type', 'TEXT'],
+        ['Total_Amount', 'INTEGER DEFAULT 0']
+      ]) {
+        if (!cColNames.includes(col)) {
+          await sequelize.query(`ALTER TABLE Clients ADD COLUMN ${col} ${colType};`).catch(() => {});
+        }
+      }
     }
   } catch (e) {
     console.warn('Sync notice:', e.message);
@@ -662,5 +706,6 @@ module.exports = {
   Application,
   Customer,
   Payout,
-  Blog
+  Blog,
+  StayPackage
 };

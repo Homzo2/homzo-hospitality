@@ -549,13 +549,17 @@ window.addEventListener('DOMContentLoaded', () => {
         if (bkCheckoutPicker) {
           bkCheckoutPicker.set("minDate", dateStr || "today");
         }
+        updateSmartStayPreview();
       }
     });
 
     bkCheckoutPicker = flatpickr("#bkCheckout", {
       minDate: "today",
       theme: "dark",
-      dateFormat: "Y-m-d"
+      dateFormat: "Y-m-d",
+      onChange: function() {
+        updateSmartStayPreview();
+      }
     });
   }
   
@@ -1080,9 +1084,70 @@ document.querySelectorAll('.payment-tab-btn').forEach(btn => {
   });
 });
 
+let latestSmartQuote = null;
+
+async function updateSmartStayPreview() {
+  const card = document.getElementById('smartStayPreviewCard');
+  const badge = document.getElementById('smartStayModeBadge');
+  const nightsEl = document.getElementById('smartStayNightsText');
+  const detailsEl = document.getElementById('smartStayBreakdownText');
+  if (!card || !badge || !nightsEl || !detailsEl) return;
+
+  const checkin = document.getElementById('bkCheckin')?.value;
+  const checkout = document.getElementById('bkCheckout')?.value;
+  if (!checkin || !checkout || new Date(checkin) >= new Date(checkout)) {
+    card.style.display = 'none';
+    latestSmartQuote = null;
+    return;
+  }
+
+  const property = document.getElementById('bkProperty')?.value || '';
+  const guest_type = document.getElementById('bkType')?.value || 'Student';
+  const persons = parseInt(document.getElementById('bkPersons')?.value, 10) || 1;
+
+  try {
+    const res = await fetch('/api/smart-stay/quote', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ property, checkin, checkout, guest_type, persons })
+    });
+    if (!res.ok) return;
+    const q = await res.json();
+    latestSmartQuote = q;
+
+    card.style.display = 'block';
+    badge.textContent = q.modeLabel + (q.packageApplied ? ' • Active' : '');
+    nightsEl.textContent = `${q.nights} Night${q.nights > 1 ? 's' : ''}`;
+
+    const lines = [
+      `Rate: <strong>₹${q.baseRate.toLocaleString()}/night</strong> • Room Subtotal: ₹${q.roomSubtotal.toLocaleString()}`
+    ];
+    if (q.discountAmount > 0) {
+      lines.push(`<span style="color:#4ade80;">Package Savings: -₹${q.discountAmount.toLocaleString()}</span>`);
+    }
+    const extras = [];
+    if (q.mealCharge > 0) extras.push(`Meals ₹${q.mealCharge.toLocaleString()}`);
+    if (q.housekeepingCharge > 0) extras.push(`Housekeeping ₹${q.housekeepingCharge.toLocaleString()}`);
+    if (q.extraServiceCharge > 0) extras.push(`Services ₹${q.extraServiceCharge.toLocaleString()}`);
+    if (extras.length > 0) lines.push(`Includes: ${extras.join(' • ')}`);
+    lines.push(`Est. Total (incl. 18% GST + 5% Service): <strong style="color:#e29e25;">₹${q.total.toLocaleString()}</strong>`);
+    if (!q.stayEligible) {
+      lines.push(`<span style="color:#f87171;">Note: This property requires ${q.minStay}–${q.maxStay} nights.</span>`);
+    }
+    detailsEl.innerHTML = lines.join('<br>');
+  } catch (err) {
+    console.warn('Smart stay preview error:', err);
+  }
+}
+
+['bkType', 'bkPersons'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('change', updateSmartStayPreview);
+});
+
 const confirmBookBtnEl = document.getElementById('confirmBookBtn');
 if (confirmBookBtnEl) {
-  confirmBookBtnEl.addEventListener('click', () => {
+  confirmBookBtnEl.addEventListener('click', async () => {
     const name = document.getElementById('bkName').value.trim();
     const email = document.getElementById('bkEmail').value.trim();
     const type = document.getElementById('bkType').value;
@@ -1134,31 +1199,29 @@ if (confirmBookBtnEl) {
       customerId: currentCustomer ? currentCustomer.id : ''
     };
     
-    const propNameLower = property.trim().toLowerCase();
-    const matchedProperty = (Array.isArray(properties) ? properties : []).find(
-      p => p && p.name && p.name.trim().toLowerCase() === propNameLower
-    );
-    const propertyPrice = matchedProperty
-      ? parseInt(String(matchedProperty.price || '').replace(/[^0-9]/g, ''), 10)
-      : 0;
+    // Fetch server-validated Smart Stay quote before opening payment modal
+    let quote = latestSmartQuote;
+    try {
+      const qRes = await fetch('/api/smart-stay/quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ property, checkin, checkout, guest_type: type, persons })
+      });
+      if (qRes.ok) quote = await qRes.json();
+    } catch (e) { /* fallback below */ }
 
-    const typeLower = type.toLowerCase();
-    let roomRate = 2000;
-    if (propertyPrice > 0) {
-      roomRate = propertyPrice;
-    } else if (typeLower.includes('student')) roomRate = 5000;
-    else if (typeLower.includes('employee')) roomRate = 12000;
-    else if (typeLower.includes('tourist')) roomRate = 3000;
-    else if (typeLower.includes('foreigner')) roomRate = 4000;
-    else if (typeLower.includes('couple')) roomRate = 4500;
-    
-    const days = Math.max(1, Math.round((new Date(checkout) - new Date(checkin)) / (1000 * 60 * 60 * 24)));
-    const subtotal = roomRate * days;
-    const gst = Math.round(subtotal * 0.18);
-    const serviceCharge = Math.round(subtotal * 0.05);
-    const total = subtotal + gst + serviceCharge;
-    
-    document.getElementById('paySummaryProp').textContent = property;
+    if (quote && quote.stayEligible === false) {
+      showToast(`This property requires a stay between ${quote.minStay} and ${quote.maxStay} nights.`, 'error');
+      return;
+    }
+
+    const days = quote ? quote.nights : Math.max(1, Math.round((new Date(checkout) - new Date(checkin)) / (1000 * 60 * 60 * 24)));
+    const subtotal = quote ? quote.subtotal : (2500 * days);
+    const gst = quote ? quote.gst : Math.round(subtotal * 0.18);
+    const serviceCharge = quote ? quote.serviceCharge : Math.round(subtotal * 0.05);
+    const total = quote ? quote.total : (subtotal + gst + serviceCharge);
+
+    document.getElementById('paySummaryProp').textContent = quote ? `${property} (${quote.modeLabel})` : property;
     document.getElementById('paySummaryDates').textContent = `${checkin} to ${checkout} (${days} night(s))`;
     document.getElementById('paySummarySub').textContent = `₹${subtotal.toLocaleString()}`;
     document.getElementById('paySummaryFees').textContent = `₹${(gst + serviceCharge).toLocaleString()}`;
@@ -1460,6 +1523,7 @@ function bookProperty(name) {
   }
   
   openModal('bookingModal');
+  updateSmartStayPreview();
 }
 
 window.toggleFav = toggleFav;

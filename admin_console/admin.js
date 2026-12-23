@@ -713,7 +713,7 @@ function switchPage(name) {
   if (name === 'properties') renderAdminProperties();
   if (name === 'guests') renderGuests();
   if (name === 'inquiries') renderInquiries();
-  if (name === 'bookings') renderBookings();
+  if (name === 'bookings') { renderBookings(); loadAdminStayPackages(); }
   if (name === 'reviews') renderReviews();
   if (name === 'partners') loadPartners();
   if (name === 'audit') loadAuditLogs();
@@ -818,17 +818,41 @@ function renderRecentBookings() {
 }
 
 // ─── Full Bookings Table ──────────────────────────────
-function renderBookings(filter='all', statusF='all', search='') {
+function renderBookings(filter='all', statusF='all', search='', modeF='all') {
+  const modeFilterEl = document.getElementById('bookingModeFilter');
+  if (modeF === 'all' && modeFilterEl) modeF = modeFilterEl.value || 'all';
+
+  // Normal vs Long-Stay Summary Bar
+  const summaryEl = document.getElementById('bookingModeSummary');
+  if (summaryEl) {
+    const active = bookingsData.filter(b => b.status !== 'cancelled');
+    const normalList = active.filter(b => (b.bookingMode || 'normal') === 'normal');
+    const longList = active.filter(b => (b.bookingMode || 'normal') !== 'normal');
+    const sumAmt = arr => arr.reduce((acc, x) => acc + (parseInt(x.amountNum, 10) || 0), 0);
+    summaryEl.innerHTML = `
+      <div class="card" style="padding:12px 16px;">
+        <div style="font-size:0.75rem; color:var(--text-muted);">Normal Bookings (1–15d)</div>
+        <div style="font-size:1.15rem; font-weight:700; color:var(--text-primary);">${normalList.length} <span style="font-size:0.8rem; color:var(--primary);">• ₹${sumAmt(normalList).toLocaleString()}</span></div>
+      </div>
+      <div class="card" style="padding:12px 16px;">
+        <div style="font-size:0.75rem; color:var(--text-muted);">Long-Stay Packages (16+d)</div>
+        <div style="font-size:1.15rem; font-weight:700; color:var(--text-primary);">${longList.length} <span style="font-size:0.8rem; color:#4ade80;">• ₹${sumAmt(longList).toLocaleString()}</span></div>
+      </div>
+    `;
+  }
+
   let data = [...bookingsData];
-  if (filter !== 'all') data = data.filter(b => b.type === filter);
+  if (filter !== 'all') data = data.filter(b => String(b.type || '').toLowerCase().includes(filter.toLowerCase()));
+  if (modeF !== 'all') data = data.filter(b => (b.bookingMode || 'normal') === modeF);
   if (statusF !== 'all') data = data.filter(b => b.status === statusF);
   if (search) data = data.filter(b => b.guest.toLowerCase().includes(search) || b.property.toLowerCase().includes(search));
   const tbody = document.getElementById('bookingsTbody');
   if (!tbody) return;
   if (data.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:24px; color:var(--text-muted);">No bookings found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center; padding:24px; color:var(--text-muted);">No bookings found.</td></tr>';
     return;
   }
+  const modeLabelMap = { normal: 'Normal', extended: 'Extended', monthly: 'Monthly', longterm: 'Long-Term' };
   tbody.innerHTML = data.map(b => `
     <tr>
       <td style="font-weight:700;color:var(--primary)">${b.id}</td>
@@ -836,6 +860,7 @@ function renderBookings(filter='all', statusF='all', search='') {
       <td><span class="badge badge-${b.type==='students'?'success':b.type==='employees'?'info':b.type==='tourists'?'warning':'primary'}">${b.type}</span></td>
       <td style="color:var(--text-primary)">${b.property}</td>
       <td>${b.checkin}</td><td>${b.checkout}</td>
+      <td><span class="badge badge-${(b.bookingMode||'normal')==='normal'?'info':'warning'}">${modeLabelMap[b.bookingMode||'normal'] || 'Normal'} (${b.nights || 1}n)</span></td>
       <td style="color:var(--primary);font-weight:700">${b.amount}</td>
       <td><span class="badge badge-${b.status==='confirmed'?'success':b.status==='pending'?'warning':'danger'}">${b.status}</span></td>
       <td><div class="action-btns">
@@ -846,9 +871,94 @@ function renderBookings(filter='all', statusF='all', search='') {
     </tr>`).join('');
 }
 
-document.getElementById('bookingSearch').addEventListener('input', e => renderBookings(document.getElementById('bookingFilter').value, document.getElementById('statusFilter').value, e.target.value.toLowerCase()));
-document.getElementById('bookingFilter').addEventListener('change', e => renderBookings(e.target.value, document.getElementById('statusFilter').value, document.getElementById('bookingSearch').value.toLowerCase()));
-document.getElementById('statusFilter').addEventListener('change', e => renderBookings(document.getElementById('bookingFilter').value, e.target.value, document.getElementById('bookingSearch').value.toLowerCase()));
+const triggerBookingsFilter = () => renderBookings(
+  document.getElementById('bookingFilter').value,
+  document.getElementById('statusFilter').value,
+  document.getElementById('bookingSearch').value.toLowerCase(),
+  document.getElementById('bookingModeFilter')?.value || 'all'
+);
+document.getElementById('bookingSearch').addEventListener('input', triggerBookingsFilter);
+document.getElementById('bookingFilter').addEventListener('change', triggerBookingsFilter);
+document.getElementById('statusFilter').addEventListener('change', triggerBookingsFilter);
+if (document.getElementById('bookingModeFilter')) {
+  document.getElementById('bookingModeFilter').addEventListener('change', triggerBookingsFilter);
+}
+
+// ─── Admin Smart Stay Package Approvals & Master ON/OFF ───
+window.loadAdminStayPackages = async function() {
+  const tbody = document.getElementById('adminStayPackagesTbody');
+  if (!tbody) return;
+  try {
+    const res = await fetch('/api/admin/stay-packages', { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to load stay packages');
+    const pkgs = await res.json();
+    if (!pkgs || pkgs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:var(--text-muted);">No partner stay packages submitted yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = pkgs.map(p => {
+      const pActive = String(p.Partner_Active || 'true').toLowerCase() === 'true';
+      const aActive = String(p.Admin_Active || 'true').toLowerCase() === 'true';
+      const statusCls = p.Approval_Status === 'Approved' ? 'success' : p.Approval_Status === 'Rejected' ? 'danger' : 'warning';
+      return `
+        <tr>
+          <td style="font-weight:700; color:var(--text-primary);">${p.Property_Name || ('Property #' + p.Property_ID)}</td>
+          <td>${p.Partner_Email || 'N/A'}</td>
+          <td style="font-size:0.8rem;">₹${p.Normal_Rate || 0} / ₹${p.Extended_Rate || 0} / ₹${p.Monthly_Rate || 0} / ₹${p.LongTerm_Rate || 0}</td>
+          <td><span class="badge badge-${pActive ? 'success' : 'danger'}">${pActive ? 'ON' : 'OFF'}</span></td>
+          <td>
+            <button class="btn btn-sm ${aActive ? 'btn-primary' : 'btn-ghost'}" onclick="toggleAdminStayPackage(${p.ID}, ${!aActive})">
+              ${aActive ? 'Master ON' : 'Master OFF'}
+            </button>
+          </td>
+          <td><span class="badge badge-${statusCls}">${p.Approval_Status || 'Pending Approval'}</span></td>
+          <td>
+            <div class="action-btns">
+              <button class="act-btn success" title="Approve Package" onclick="approveAdminStayPackage(${p.ID}, 'Approved')"><i class="fa-solid fa-check"></i></button>
+              <button class="act-btn danger" title="Reject Package" onclick="approveAdminStayPackage(${p.ID}, 'Rejected')"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  } catch (err) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:20px; color:var(--danger);">Failed to load stay packages.</td></tr>';
+  }
+};
+
+window.approveAdminStayPackage = async function(id, status) {
+  let reason = '';
+  if (status === 'Rejected') {
+    reason = prompt('Enter rejection reason for partner:') || 'Rates/terms need revision.';
+  }
+  try {
+    const res = await fetch(`/api/admin/stay-packages/${id}/approve`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ status, reason })
+    });
+    if (!res.ok) throw new Error('Action failed');
+    showToast(`Package ${status}!`, 'success');
+    loadAdminStayPackages();
+  } catch (err) {
+    showToast('Failed to update package approval.', 'error');
+  }
+};
+
+window.toggleAdminStayPackage = async function(id, active) {
+  try {
+    const res = await fetch(`/api/admin/stay-packages/${id}/toggle`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ active })
+    });
+    if (!res.ok) throw new Error('Toggle failed');
+    showToast(`Admin master switch turned ${active ? 'ON' : 'OFF'}.`, 'success');
+    loadAdminStayPackages();
+  } catch (err) {
+    showToast('Failed to toggle package.', 'error');
+  }
+};
 
 function viewBooking(id) {
   const b = bookingsData.find(x => x.id===id);
@@ -1093,6 +1203,7 @@ async function fetchGuestsFromAPI() {
       else if (gt.includes('foreigner')) p = 4000;
       else if (gt.includes('couple')) p = 4500;
       
+      const finalAmount = (parseInt(g.total_amount, 10) > 0) ? parseInt(g.total_amount, 10) : p;
       return {
         id: g.id,
         name: g.name,
@@ -1106,7 +1217,11 @@ async function fetchGuestsFromAPI() {
         persons: g.persons || 1,
         notes: g.notes || 'None',
         bookings: 1,
-        spent: `₹${p.toLocaleString()}`,
+        spent: `₹${finalAmount.toLocaleString()}`,
+        amountNum: finalAmount,
+        bookingMode: g.booking_mode || 'normal',
+        nights: g.nights || 1,
+        packageType: g.package_type || 'Normal Stay (1-15 Nights)',
         status: 'active',
         bookingStatus: g.status || 'confirmed',
         paymentStatus: g.payment_status || 'Unpaid',
@@ -1127,6 +1242,10 @@ async function fetchGuestsFromAPI() {
         dob: g.dob || 'N/A',
         persons: g.persons || 1,
         amount: g.spent,
+        amountNum: g.amountNum || 0,
+        bookingMode: g.bookingMode || 'normal',
+        nights: g.nights || 1,
+        packageType: g.packageType || 'Normal Stay (1-15 Nights)',
         notes: g.notes || 'None',
         status: g.bookingStatus || 'confirmed',
         paymentStatus: g.paymentStatus || 'Unpaid',

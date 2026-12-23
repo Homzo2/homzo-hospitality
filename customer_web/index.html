@@ -1305,10 +1305,11 @@
             <i class="fa-solid fa-users"></i>
             <select class="form-control" id="bkType" style="padding-left: 42px;">
               <option>Student</option>
-              <option>Employee</option>
-              <option>Tourist</option>
               <option>Foreigner</option>
+              <option>Tourist</option>
+              <option>Corporate Employee</option>
               <option>Couple</option>
+              <option>Family</option>
             </select>
           </div>
         </div>
@@ -1337,6 +1338,15 @@
             <input type="text" class="form-control" id="bkCheckout" placeholder="Select check-out">
           </div>
         </div>
+      </div>
+
+      <!-- Smart Stay Mode & Dynamic Pricing Preview -->
+      <div id="smartStayPreviewCard" class="smart-stay-preview" style="display:none;">
+        <div class="smart-stay-header">
+          <span class="smart-stay-badge" id="smartStayModeBadge">Normal Booking</span>
+          <span class="smart-stay-nights" id="smartStayNightsText">0 Nights</span>
+        </div>
+        <div class="smart-stay-breakdown" id="smartStayBreakdownText"></div>
       </div>
       
       <!-- Number of Persons -->
