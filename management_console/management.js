@@ -1355,7 +1355,8 @@ async function loadPartners() {
           <td>
             <div class="action-btns">
               <button class="act-btn" style="color:var(--info); border-color:rgba(59,130,246,0.25);" title="Login as Partner" onclick="impersonatePartner(${p.id})"><i class="fa-solid fa-user-ninja"></i></button>
-              <button class="act-btn" title="Review KYC" onclick="openKycReview(${p.id})"><i class="fa-solid fa-file-shield"></i></button>
+              <button class="act-btn" title="Review KYC & Edit" onclick="openKycReview(${p.id})"><i class="fa-solid fa-file-shield"></i></button>
+              <button class="act-btn" style="color:var(--warning); border-color:rgba(245,158,11,0.3);" title="Reset Password" onclick="resetPartnerPassword(${p.id})"><i class="fa-solid fa-key"></i></button>
               <button class="act-btn" style="color:${p.status === 'active' ? 'var(--danger)' : 'var(--success)'}; border-color:${p.status === 'active' ? 'rgba(239,68,68,0.25)' : 'rgba(34,197,94,0.25)'};" title="${p.status === 'active' ? 'Suspend' : 'Activate'}" onclick="togglePartnerStatus(${p.id})">
                 <i class="fa-solid fa-${p.status === 'active' ? 'ban' : 'circle-check'}"></i>
               </button>
@@ -1629,6 +1630,32 @@ window.togglePartnerStatus = async function(id) {
     showToast('Error connecting to backend.', 'error');
   }
 }
+
+window.resetPartnerPassword = async function(id) {
+  const p = allPartners.find(x => String(x.id) === String(id));
+  if (!p) return;
+  const newPwd = prompt(`Enter new password for ${p.name} (${p.email}):`);
+  if (!newPwd) return;
+  if (newPwd.trim().length < 6) {
+    showToast('Password must be at least 6 characters.', 'error');
+    return;
+  }
+  try {
+    const res = await fetch(`/api/super/partners/${id}`, {
+      method: 'PUT',
+      headers: getHeaders(),
+      body: JSON.stringify({ password: newPwd.trim() })
+    });
+    if (res.ok) {
+      showToast(`Password reset successfully for ${p.email}!`, 'success');
+    } else {
+      const err = await res.json().catch(() => ({}));
+      showToast(err.error || 'Failed to reset password.', 'error');
+    }
+  } catch (err) {
+    showToast('Error connecting to backend.', 'error');
+  }
+};
 
 window.deletePartner = async function(id) {
   if (!confirm('Are you sure you want to delete this partner account and all its associated properties permanently?')) return;
