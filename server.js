@@ -4350,9 +4350,34 @@ app.post('/api/properties', authenticateToken, requireRole('super_admin'), (req,
   });
 });
 
-// Get all properties (for Admin Panel)
+function hasLinkedPartnerAccount(propId) {
+  const partners = readExcelDb(partnersDbPath);
+  return partners.some(p => {
+    if (String(p.Status || '').toLowerCase() !== 'active') return false;
+    const assigned = String(p.Assigned_Properties || '').split(',').map(x => x.trim()).filter(Boolean);
+    return assigned.includes(String(propId));
+  });
+}
+
+function isAdminConsoleRequest(req) {
+  try {
+    const authHeader = req.headers['authorization'];
+    const cookies = parseCookies(req);
+    const token = (authHeader && authHeader.split(' ')[1]) || cookies['homzo_auth_session'];
+    if (!token) return false;
+    const decoded = jwt.verify(token, JWT_SECRET);
+    return ['super_admin', 'admin', 'management', 'city_manager', 'partner_onboarding'].includes(String(decoded.role || '').toLowerCase());
+  } catch (e) {
+    return false;
+  }
+}
+
+// Get all properties (Public sees only Active + Partner-linked properties; Admin sees all)
 app.get('/api/properties', (req, res) => {
-  const propertiesData = readExcelDb(propertiesDbPath);
+  const rawProperties = readExcelDb(propertiesDbPath);
+  const propertiesData = isAdminConsoleRequest(req)
+    ? rawProperties
+    : rawProperties.filter(p => String(p.Status || '').toLowerCase() === 'active' && hasLinkedPartnerAccount(p.ID));
   const formattedData = propertiesData.map(p => ({
     id: p.ID,
     name: p.Name,
@@ -5459,6 +5484,9 @@ app.put('/api/admin/properties/:id/status', authenticateToken, requireRole('supe
       return res.status(404).json({ error: 'Property not found.' });
     }
     const oldStatus = properties[idx].Status;
+    if (status && ['active', 'live'].includes(String(status).trim().toLowerCase()) && !hasLinkedPartnerAccount(id)) {
+      return res.status(400).json({ error: 'Partner account required first! Please create and link an active Partner Account to this property before making it Live.' });
+    }
     properties[idx].Status = status;
     writeExcelDb(propertiesDbPath, 'Properties', properties);
     logAction(req.user.email, 'super_admin', 'update_property_status', `Updated property ${properties[idx].Name} (ID: ${id}) status to ${status}`, req);
@@ -5983,6 +6011,9 @@ app.put('/api/admin/properties/:id/onboarding-status', authenticateToken, requir
     const oldStage = properties[idx].Onboarding_Stage || 'Draft';
 
     if (stage !== undefined) {
+      if (String(stage).trim().toLowerCase() === 'live' && !hasLinkedPartnerAccount(propId)) {
+        return res.status(400).json({ error: 'Partner account required first! Please create and link an active Partner Account to this property before making it Live.' });
+      }
       properties[idx].Onboarding_Stage = stage;
 
       // Handle Founding Partner designation (first 25 approved/live properties)

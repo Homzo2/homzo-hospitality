@@ -636,7 +636,7 @@ let adminProps = [];
 
 async function fetchPropertiesFromAPI() {
   try {
-    const res = await fetch('/api/properties');
+    const res = await fetch('/api/properties', { headers: getHeaders() });
     if (!res.ok) throw new Error('Failed to fetch properties');
     adminProps = await res.json();
   } catch (err) {
@@ -3854,7 +3854,7 @@ function switchPropTab(tab) {
 
 async function loadPmProperties() {
   try {
-    const res = await fetch('/api/properties');
+    const res = await fetch('/api/properties', { headers: getHeaders() });
     if (res.ok) {
       pmProperties = await res.json();
       renderPmProperties();
