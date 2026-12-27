@@ -1632,15 +1632,15 @@ app.post('/api/auth/forgot-password', otpRateLimiter, async (req, res) => {
   
   // Find in partners
   const partners = readExcelDb(partnersDbPath);
-  const partner = partners.find(p => p.Email.toLowerCase() === emailLower);
+  const partner = partners.find(p => String(p.Email || '').trim().toLowerCase() === emailLower);
   
   // Find in users (Admins / Employees)
   const users = readExcelDb(usersDbPath);
-  const user = users.find(u => u.Email.toLowerCase() === emailLower);
+  const user = users.find(u => String(u.Email || '').trim().toLowerCase() === emailLower);
   
   // Find in customers
   const customers = readExcelDb(customersDbPath);
-  const customer = customers.find(c => c.Email.toLowerCase() === emailLower);
+  const customer = customers.find(c => String(c.Email || '').trim().toLowerCase() === emailLower);
   
   if (!partner && !user && !customer) {
     return res.status(404).json({ error: 'No account registered with this email.' });
@@ -1703,7 +1703,7 @@ app.post('/api/auth/reset-password', otpRateLimiter, (req, res) => {
     return res.status(400).json({ error: 'Email, OTP and new password are required.' });
   }
   
-  const emailLower = email.toLowerCase();
+  const emailLower = String(email).trim().toLowerCase();
   const otpData = otpStore.get(emailLower);
   
   if (!otpData) {
