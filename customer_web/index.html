@@ -1259,42 +1259,42 @@
         </div>
       </div>
       
-      <!-- Email Address -->
-      <div class="form-group">
-        <label>Email Address</label>
-        <div class="input-icon-wrap email-input-wrap">
-          <i class="fa-solid fa-envelope"></i>
-          <input type="email" class="form-control" placeholder="you@example.com" id="bkEmail">
+      <!-- Email Address & Phone Number (balanced 2-col row) -->
+      <div class="form-grid form-grid-contact">
+        <div class="form-group">
+          <label>Email Address</label>
+          <div class="input-icon-wrap">
+            <i class="fa-solid fa-envelope"></i>
+            <input type="email" class="form-control" placeholder="you@example.com" id="bkEmail">
+          </div>
         </div>
-      </div>
-
-      <!-- Phone Number -->
-      <div class="form-group">
-        <label>Phone Number <span style="color:#ef4444; font-weight:bold;">*</span></label>
-        <div class="phone-input-group">
-          <select id="bkCountryCode" class="phone-country-select">
-            <option value="+91" selected>+91</option>
-            <option value="+1">+1</option>
-            <option value="+44">+44</option>
-            <option value="+971">+971</option>
-            <option value="+1-CA">+1</option>
-            <option value="+61">+61</option>
-            <option value="+65">+65</option>
-            <option value="+49">+49</option>
-            <option value="+33">+33</option>
-            <option value="+966">+966</option>
-            <option value="+974">+974</option>
-            <option value="+81">+81</option>
-            <option value="+86">+86</option>
-            <option value="+7">+7</option>
-            <option value="+880">+880</option>
-            <option value="+977">+977</option>
-            <option value="+94">+94</option>
-            <option value="+0">+...</option>
-          </select>
-          <input type="tel" class="form-control phone-number-input" placeholder="10-digit Phone Number" id="bkPhone" maxlength="10" inputmode="numeric">
+        <div class="form-group">
+          <label>Phone Number <span style="color:#ef4444; font-weight:bold;">*</span></label>
+          <div class="phone-input-group">
+            <select id="bkCountryCode" class="phone-country-select">
+              <option value="+91" selected>+91</option>
+              <option value="+1">+1</option>
+              <option value="+44">+44</option>
+              <option value="+971">+971</option>
+              <option value="+1-CA">+1</option>
+              <option value="+61">+61</option>
+              <option value="+65">+65</option>
+              <option value="+49">+49</option>
+              <option value="+33">+33</option>
+              <option value="+966">+966</option>
+              <option value="+974">+974</option>
+              <option value="+81">+81</option>
+              <option value="+86">+86</option>
+              <option value="+7">+7</option>
+              <option value="+880">+880</option>
+              <option value="+977">+977</option>
+              <option value="+94">+94</option>
+              <option value="+0">+...</option>
+            </select>
+            <input type="tel" class="form-control phone-number-input" placeholder="10-digit mobile" id="bkPhone" maxlength="10" inputmode="numeric">
+          </div>
+          <small id="bkPhoneHint" style="color:var(--text-muted); font-size:0.72rem; margin-top:4px; display:block;">10-digit Indian mobile number</small>
         </div>
-        <small id="bkPhoneHint" style="color:var(--text-muted); font-size:0.75rem; margin-top:4px; display:block;">10-digit Indian mobile number</small>
       </div>
       
       <!-- Guest Type & DOB (side by side) -->
@@ -1322,20 +1322,27 @@
         </div>
       </div>
       
-      <!-- Check-In & Check-Out (side by side) -->
-      <div class="form-grid">
+      <!-- Check-In, Check-Out & Number of Persons (aligned 3-col row) -->
+      <div class="form-grid-3">
         <div class="form-group">
           <label>Check-In Date</label>
           <div class="input-icon-wrap">
             <i class="fa-solid fa-calendar-days"></i>
-            <input type="text" class="form-control" id="bkCheckin" placeholder="Select check-in">
+            <input type="text" class="form-control" id="bkCheckin" placeholder="Check-in">
           </div>
         </div>
         <div class="form-group">
           <label>Check-Out Date</label>
           <div class="input-icon-wrap">
             <i class="fa-solid fa-calendar-days"></i>
-            <input type="text" class="form-control" id="bkCheckout" placeholder="Select check-out">
+            <input type="text" class="form-control" id="bkCheckout" placeholder="Check-out">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Persons</label>
+          <div class="input-icon-wrap">
+            <i class="fa-solid fa-user-group"></i>
+            <input type="number" class="form-control" id="bkPersons" min="1" max="10" value="1">
           </div>
         </div>
       </div>
@@ -1347,15 +1354,6 @@
           <span class="smart-stay-nights" id="smartStayNightsText">0 Nights</span>
         </div>
         <div class="smart-stay-breakdown" id="smartStayBreakdownText"></div>
-      </div>
-      
-      <!-- Number of Persons -->
-      <div class="form-group">
-        <label>Number of Persons</label>
-        <div class="input-icon-wrap persons-input-wrap">
-          <i class="fa-solid fa-person-circle-plus"></i>
-          <input type="number" class="form-control" id="bkPersons" min="1" max="10" value="1">
-        </div>
       </div>
       
       <!-- Special Requests -->
