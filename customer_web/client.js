@@ -855,7 +855,7 @@ function performAdvancedFilters() {
     
     card.innerHTML = `
       <div class="prop-img-wrap">
-        <img src="${p.img || 'homzo_luxury_room.png'}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='homzo_luxury_room.png';">
+        <img src="${p.img || 'homzo_luxury_room.webp'}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='homzo_luxury_room.webp';">
         <div class="prop-tag badge badge-${p.type === 'couples' ? 'danger' : p.type === 'students' ? 'success' : p.type === 'employees' ? 'info' : p.type === 'tourists' ? 'warning' : 'primary'}">${p.type}</div>
         ${badgeHtml}
         <button class="prop-fav ${likedProps.has(p.id) ? 'liked' : ''}" onclick="toggleFav(${p.id}, this)">
@@ -1329,18 +1329,18 @@ if (paySubmitBtnEl) {
 
 // ─── Dynamic Properties Data Fetching ────────────────────────────────────
 const fallbackProperties = [
-  { id:1, name:'HOMZO Scholar Nest', location:'Andheri West, Mumbai', type:'students', price:'₹4,200', unit:'/mo', rating:4.8, reviews:124, beds:1, baths:1, area:220, img:'student_room.png' },
-  { id:2, name:'HOMZO Executive Suite', location:'Koramangala, Bengaluru', type:'employees', price:'₹12,500', unit:'/mo', rating:4.9, reviews:89, beds:2, baths:2, area:480, img:'employee_room.png' },
-  { id:3, name:'HOMZO Beach Retreat', location:'Calangute, Goa', type:'tourists', price:'₹2,800', unit:'/night', rating:4.7, reviews:218, beds:1, baths:1, area:320, img:'tourist_room.png' },
-  { id:4, name:'HOMZO Global Residency', location:'Bandra, Mumbai', type:'foreigners', price:'$45', unit:'/night', rating:4.9, reviews:63, beds:2, baths:2, area:550, img:'foreigner_room.png' },
-  { id:5, name:'HOMZO Campus Pad', location:'Hauz Khas, Delhi', type:'students', price:'₹5,000', unit:'/mo', rating:4.6, reviews:97, beds:1, baths:1, area:260, img:'student_room.png' },
-  { id:6, name:'HOMZO Corp Quarters', location:'HITEC City, Hyderabad', type:'employees', price:'₹10,800', unit:'/mo', rating:4.8, reviews:112, beds:2, baths:1, area:430, img:'employee_room.png' },
-  { id:7, name:'HOMZO Heritage View', location:'Amer, Jaipur', type:'tourists', price:'₹1,900', unit:'/night', rating:4.7, reviews:174, beds:1, baths:1, area:290, img:'tourist_room.png' },
-  { id:8, name:'HOMZO International Inn', location:'Connaught Place, Delhi', type:'foreigners', price:'$35', unit:'/night', rating:4.8, reviews:55, beds:1, baths:1, area:380, img:'foreigner_room.png' },
-  { id:9, name:'HOMZO Study Haven', location:'FC Road, Pune', type:'students', price:'₹3,800', unit:'/mo', rating:4.5, reviews:81, beds:1, baths:1, area:210, img:'student_room.png' },
-  { id:10, name:'HOMZO Romantic Retreat', location:'Lonavala, Maharashtra', type:'couples', price:'₹4,500', unit:'/night', rating:4.9, reviews:156, beds:1, baths:1, area:350, img:'couple_room.png' },
-  { id:11, name:'HOMZO Family Haven', location:'Whitefield, Bengaluru', type:'families', price:'₹2,500', unit:'/night', rating:4.8, reviews:45, beds:3, baths:2, area:750, img:'family_room.png' },
-  { id:12, name:'HOMZO Grand Family Suite', location:'Juhu, Mumbai', type:'families', price:'₹4,500', unit:'/night', rating:4.9, reviews:38, beds:3, baths:3, area:950, img:'family_room.png' },
+  { id:1, name:'HOMZO Scholar Nest', location:'Andheri West, Mumbai', type:'students', price:'₹4,200', unit:'/mo', rating:4.8, reviews:124, beds:1, baths:1, area:220, img:'student_room.webp' },
+  { id:2, name:'HOMZO Executive Suite', location:'Koramangala, Bengaluru', type:'employees', price:'₹12,500', unit:'/mo', rating:4.9, reviews:89, beds:2, baths:2, area:480, img:'employee_room.webp' },
+  { id:3, name:'HOMZO Beach Retreat', location:'Calangute, Goa', type:'tourists', price:'₹2,800', unit:'/night', rating:4.7, reviews:218, beds:1, baths:1, area:320, img:'tourist_room.webp' },
+  { id:4, name:'HOMZO Global Residency', location:'Bandra, Mumbai', type:'foreigners', price:'$45', unit:'/night', rating:4.9, reviews:63, beds:2, baths:2, area:550, img:'foreigner_room.webp' },
+  { id:5, name:'HOMZO Campus Pad', location:'Hauz Khas, Delhi', type:'students', price:'₹5,000', unit:'/mo', rating:4.6, reviews:97, beds:1, baths:1, area:260, img:'student_room.webp' },
+  { id:6, name:'HOMZO Corp Quarters', location:'HITEC City, Hyderabad', type:'employees', price:'₹10,800', unit:'/mo', rating:4.8, reviews:112, beds:2, baths:1, area:430, img:'employee_room.webp' },
+  { id:7, name:'HOMZO Heritage View', location:'Amer, Jaipur', type:'tourists', price:'₹1,900', unit:'/night', rating:4.7, reviews:174, beds:1, baths:1, area:290, img:'tourist_room.webp' },
+  { id:8, name:'HOMZO International Inn', location:'Connaught Place, Delhi', type:'foreigners', price:'$35', unit:'/night', rating:4.8, reviews:55, beds:1, baths:1, area:380, img:'foreigner_room.webp' },
+  { id:9, name:'HOMZO Study Haven', location:'FC Road, Pune', type:'students', price:'₹3,800', unit:'/mo', rating:4.5, reviews:81, beds:1, baths:1, area:210, img:'student_room.webp' },
+  { id:10, name:'HOMZO Romantic Retreat', location:'Lonavala, Maharashtra', type:'couples', price:'₹4,500', unit:'/night', rating:4.9, reviews:156, beds:1, baths:1, area:350, img:'couple_room.webp' },
+  { id:11, name:'HOMZO Family Haven', location:'Whitefield, Bengaluru', type:'families', price:'₹2,500', unit:'/night', rating:4.8, reviews:45, beds:3, baths:2, area:750, img:'family_room.webp' },
+  { id:12, name:'HOMZO Grand Family Suite', location:'Juhu, Mumbai', type:'families', price:'₹4,500', unit:'/night', rating:4.9, reviews:38, beds:3, baths:3, area:950, img:'family_room.webp' },
 ];
 
 let properties = [];
@@ -1365,7 +1365,7 @@ async function fetchProperties() {
         beds: p.beds || 2,
         baths: p.baths || 2,
         area: p.area || 350,
-        img: p.img || 'couple_room.png',
+        img: p.img || 'couple_room.webp',
         latitude: p.latitude,
         longitude: p.longitude
       }));
@@ -1463,7 +1463,7 @@ function renderProperties(filter = 'all', count = 6) {
     card.style.animationDelay = `${i * 0.08}s`;
     card.innerHTML = `
       <div class="prop-img-wrap">
-        <img src="${p.img || 'homzo_luxury_room.png'}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='homzo_luxury_room.png';">
+        <img src="${p.img || 'homzo_luxury_room.webp'}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='homzo_luxury_room.webp';">
         <div class="prop-tag badge badge-${p.type === 'couples' ? 'danger' : p.type === 'students' ? 'success' : p.type === 'employees' ? 'info' : p.type === 'tourists' ? 'warning' : 'primary'}">${p.type}</div>
         <button class="prop-fav ${likedProps.has(p.id) ? 'liked' : ''}" onclick="toggleFav(${p.id}, this)">
           <i class="fa-${likedProps.has(p.id) ? 'solid' : 'regular'} fa-heart"></i>

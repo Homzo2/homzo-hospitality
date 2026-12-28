@@ -50,7 +50,7 @@
 /* Left panel: Background Image */
 #bookingModal .booking-lobby-panel {
     flex: 1;
-    background-image: url('Booking theam.png');
+    background-image: url('Booking theam.webp');
     background-size: cover;
     background-position: left center;
     background-repeat: no-repeat;
