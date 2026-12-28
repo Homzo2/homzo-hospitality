@@ -207,22 +207,23 @@
   <link rel="stylesheet" href="styles.css?v=5">
   <link rel="stylesheet" href="client.css?v=5">
   <link rel="stylesheet" href="booking_theme.css">
-  <!-- Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
-  <!-- Flatpickr Datepicker -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css">
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
-  <!-- Leaflet Map -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <!-- Icons (non-blocking) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"></noscript>
+  <!-- Flatpickr Datepicker (non-blocking) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css" media="print" onload="this.media='all'">
+  <script src="https://cdn.jsdelivr.net/npm/flatpickr" defer></script>
+  <!-- Leaflet Map (non-blocking) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" media="print" onload="this.media='all'" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
 </head>
 <body>
 
 <!-- Dynamic Festival Wishing Banner -->
 <div id="homzoFestivalBanner" style="display: none; width: 100%; padding: 10px 20px; text-align: center; font-size: 0.85rem; font-family: 'Outfit', sans-serif; font-weight: 700; letter-spacing: 0.5px; z-index: 10002; transition: all 0.3s ease; box-shadow: 0 2px 8px rgba(0,0,0,0.15); align-items: center; justify-content: center; gap: 8px; position: relative;">
   <div id="homzoFestivalBannerText" style="flex: 1;"></div>
-  <button onclick="closeFestivalBanner()" style="background:none; border:none; color:inherit; font-size:1.1rem; cursor:pointer; opacity:0.8; transition:opacity 0.2s; display:flex; align-items:center; justify-content:center; padding:0 4px;"><i class="fa-solid fa-xmark"></i></button>
+  <button onclick="closeFestivalBanner()" aria-label="Close banner" style="background:none; border:none; color:inherit; font-size:1.1rem; cursor:pointer; opacity:0.8; transition:opacity 0.2s; display:flex; align-items:center; justify-content:center; padding:0 4px;"><i class="fa-solid fa-xmark"></i></button>
 </div>
 
 <!-- ════════════════ NAVBAR ════════════════ -->
@@ -252,15 +253,16 @@
           <button class="dropdown-item-btn text-danger" id="custSignOutBtn"><i class="fa-solid fa-right-from-bracket"></i> Sign Out</button>
         </div>
       </div>
-      <button class="nav-hamburger hide-desktop" id="hamburger"><i class="fa-solid fa-bars"></i></button>
+      <button class="nav-hamburger hide-desktop" id="hamburger" aria-label="Toggle navigation menu"><i class="fa-solid fa-bars"></i></button>
     </div>
   </div>
 </nav>
 
+<main id="main-content">
 <!-- ════════════════ HERO ════════════════ -->
 <section class="hero" id="hero">
   <div class="hero-bg">
-    <img src="homzo_luxury_room.png" alt="Homzo Premium Hotel Room" class="hero-img" id="heroBg">
+    <img src="homzo_luxury_room.png" alt="Homzo Premium Hotel Room" class="hero-img" id="heroBg" fetchpriority="high" decoding="async">
     <div class="hero-overlay"></div>
     <!-- animated particles -->
     <div class="particle p1"></div>
@@ -297,10 +299,10 @@
       <div class="sf">
         <label><i class="fa-solid fa-location-dot"></i> Location</label>
         <div style="display: flex; gap: 4px; align-items: center; width: 100%;">
-          <select class="form-control" id="searchLocation" style="flex: 1;">
+          <select class="form-control" id="searchLocation" aria-label="Select destination city" style="flex: 1;">
             <option value="">Select City</option>
           </select>
-          <button id="findNearestBtn" title="Find Stays Near Me" style="padding: 0 10px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 8px; color: var(--primary); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; height: 38px; width: 38px;">
+          <button id="findNearestBtn" title="Find Stays Near Me" aria-label="Find stays near me" style="padding: 0 10px; background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 8px; color: var(--primary); cursor: pointer; transition: all 0.2s; display: flex; align-items: center; justify-content: center; height: 38px; width: 38px;">
             <i class="fa-solid fa-location-crosshairs" style="font-size: 1rem;"></i>
           </button>
         </div>
@@ -315,7 +317,7 @@
       </div>
       <div class="sf">
         <label><i class="fa-solid fa-user-group"></i> Guests</label>
-        <select class="form-control" id="searchGuests">
+        <select class="form-control" id="searchGuests" aria-label="Select number of guests">
           <option>1 Guest</option><option>2 Guests</option><option>3 Guests</option>
           <option>4 Guests</option><option>5+ Guests</option>
         </select>
@@ -399,7 +401,7 @@
       <!-- Students -->
       <div class="cat-card" id="cat-students" onclick="openCategoryModal('students')">
         <div class="cat-img-wrap">
-          <img src="student_room.png" alt="Student accommodation">
+          <img src="student_room.png" alt="Student accommodation" loading="lazy" decoding="async">
           <div class="cat-badge"><i class="fa-solid fa-graduation-cap"></i></div>
         </div>
         <div class="cat-body">
@@ -422,7 +424,7 @@
       <div class="cat-card featured-cat" id="cat-employees" onclick="openCategoryModal('employees')">
         <div class="cat-tag">Most Popular</div>
         <div class="cat-img-wrap">
-          <img src="employee_room.png" alt="Corporate accommodation">
+          <img src="employee_room.png" alt="Corporate accommodation" loading="lazy" decoding="async">
           <div class="cat-badge" style="background: var(--info)"><i class="fa-solid fa-briefcase"></i></div>
         </div>
         <div class="cat-body">
@@ -444,7 +446,7 @@
       <!-- Tourists -->
       <div class="cat-card" id="cat-tourists" onclick="openCategoryModal('tourists')">
         <div class="cat-img-wrap">
-          <img src="tourist_room.png" alt="Tourist accommodation">
+          <img src="tourist_room.png" alt="Tourist accommodation" loading="lazy" decoding="async">
           <div class="cat-badge" style="background:#22c55e"><i class="fa-solid fa-umbrella-beach"></i></div>
         </div>
         <div class="cat-body">
@@ -466,7 +468,7 @@
       <!-- Foreigners -->
       <div class="cat-card" id="cat-foreigners" onclick="openCategoryModal('foreigners')">
         <div class="cat-img-wrap">
-          <img src="foreigner_room.png" alt="International guest accommodation">
+          <img src="foreigner_room.png" alt="International guest accommodation" loading="lazy" decoding="async">
           <div class="cat-badge" style="background:#a855f7"><i class="fa-solid fa-globe"></i></div>
         </div>
         <div class="cat-body">
@@ -488,7 +490,7 @@
       <!-- Couples -->
       <div class="cat-card" id="cat-couples" onclick="openCategoryModal('couples')">
         <div class="cat-img-wrap">
-          <img src="couple_room.png" alt="Couple accommodation">
+          <img src="couple_room.png" alt="Couple accommodation" loading="lazy" decoding="async">
           <div class="cat-badge" style="background:#ef4444"><i class="fa-solid fa-heart"></i></div>
         </div>
         <div class="cat-body">
@@ -510,7 +512,7 @@
       <!-- Families & Groups -->
       <div class="cat-card" id="cat-families" onclick="openCategoryModal('families')">
         <div class="cat-img-wrap">
-          <img src="family_room.png" alt="Family accommodation">
+          <img src="family_room.png" alt="Family accommodation" loading="lazy" decoding="async">
           <div class="cat-badge" style="background:#06b6d4"><i class="fa-solid fa-people-roof"></i></div>
         </div>
         <div class="cat-body">
@@ -908,7 +910,7 @@
         </div>
         <div class="form-group">
           <label>Guest Type</label>
-          <select class="form-control" id="cfType">
+          <select class="form-control" id="cfType" aria-label="Inquiry type">
             <option>Select type</option>
             <option>Student</option><option>Employee</option>
             <option>Tourist</option><option>Foreigner</option><option>Couple</option><option>Other</option>
@@ -924,6 +926,7 @@
   </div>
 </section>
 
+</main>
 <!-- ════════════════ FOOTER ════════════════ -->
 <footer class="footer">
   <div class="container">
@@ -1044,7 +1047,7 @@
           <div class="form-group" style="margin-bottom: 10px;">
             <label style="font-size: 0.7rem;">Phone <span style="color:#ef4444;">*</span></label>
             <div style="display:flex; align-items:center; border:1px solid #cbd5e1; border-radius:6px; background:#fff; overflow:hidden;">
-              <select id="custRegCountryCode" style="border:none; background:#f1f5f9; padding:8px 4px; font-weight:600; font-size:0.75rem; color:#334155; outline:none; border-right:1px solid #cbd5e1; cursor:pointer;">
+              <select id="custRegCountryCode" aria-label="Country code" style="border:none; background:#f1f5f9; padding:8px 4px; font-weight:600; font-size:0.75rem; color:#334155; outline:none; border-right:1px solid #cbd5e1; cursor:pointer;">
                 <option value="+91" selected>🇮🇳 +91</option>
                 <option value="+1">🇺🇸 +1</option>
                 <option value="+44">🇬🇧 +44</option>
@@ -1271,7 +1274,7 @@
         <div class="form-group">
           <label>Phone Number <span style="color:#ef4444; font-weight:bold;">*</span></label>
           <div class="phone-input-group">
-            <select id="bkCountryCode" class="phone-country-select">
+            <select id="bkCountryCode" class="phone-country-select" aria-label="Country code">
               <option value="+91" selected>+91</option>
               <option value="+1">+1</option>
               <option value="+44">+44</option>
@@ -1303,7 +1306,7 @@
           <label>Guest Type</label>
           <div class="input-icon-wrap">
             <i class="fa-solid fa-users"></i>
-            <select class="form-control" id="bkType" style="padding-left: 42px;">
+            <select class="form-control" id="bkType" aria-label="Guest type" style="padding-left: 42px;">
               <option>Student</option>
               <option>Foreigner</option>
               <option>Tourist</option>

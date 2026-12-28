@@ -855,7 +855,7 @@ function performAdvancedFilters() {
     
     card.innerHTML = `
       <div class="prop-img-wrap">
-        <img src="${p.img || 'couple_room.png'}" alt="${p.name}">
+        <img src="${p.img || 'homzo_luxury_room.png'}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='homzo_luxury_room.png';">
         <div class="prop-tag badge badge-${p.type === 'couples' ? 'danger' : p.type === 'students' ? 'success' : p.type === 'employees' ? 'info' : p.type === 'tourists' ? 'warning' : 'primary'}">${p.type}</div>
         ${badgeHtml}
         <button class="prop-fav ${likedProps.has(p.id) ? 'liked' : ''}" onclick="toggleFav(${p.id}, this)">
@@ -1463,7 +1463,7 @@ function renderProperties(filter = 'all', count = 6) {
     card.style.animationDelay = `${i * 0.08}s`;
     card.innerHTML = `
       <div class="prop-img-wrap">
-        <img src="${p.img}" alt="${p.name}" loading="lazy">
+        <img src="${p.img || 'homzo_luxury_room.png'}" alt="${p.name}" loading="lazy" onerror="this.onerror=null;this.src='homzo_luxury_room.png';">
         <div class="prop-tag badge badge-${p.type === 'couples' ? 'danger' : p.type === 'students' ? 'success' : p.type === 'employees' ? 'info' : p.type === 'tourists' ? 'warning' : 'primary'}">${p.type}</div>
         <button class="prop-fav ${likedProps.has(p.id) ? 'liked' : ''}" onclick="toggleFav(${p.id}, this)">
           <i class="fa-${likedProps.has(p.id) ? 'solid' : 'regular'} fa-heart"></i>

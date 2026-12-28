@@ -352,9 +352,31 @@ app.get(['/ping', '/health', '/api/ping', '/api/health'], (req, res) => {
   res.status(200).send('OK');
 });
 
-app.use('/', express.static(path.join(__dirname, 'customer_web')));
-app.use('/admin_console', express.static(path.join(__dirname, 'admin_console')));
-app.use('/management_console', express.static(path.join(__dirname, 'management_console')));
+// Security & static asset cache headers
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
+  next();
+});
+
+const staticAssetOptions = {
+  setHeaders: (res, filePath) => {
+    if (filePath.endsWith('.html')) {
+      res.setHeader('Cache-Control', 'no-cache');
+    } else if (/\.(png|jpe?g|webp|gif|svg|ico|woff2?|ttf)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+    } else if (/\.(css|js)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+  }
+};
+
+app.use('/', express.static(path.join(__dirname, 'customer_web'), staticAssetOptions));
+app.use('/admin_console', express.static(path.join(__dirname, 'admin_console'), staticAssetOptions));
+app.use('/management_console', express.static(path.join(__dirname, 'management_console'), staticAssetOptions));
 
 // Protect uploaded KYC documents, employee docs, and resumes from public access.
 // Only files explicitly referenced as public property photos (cover/gallery/room photos) are served publicly.
