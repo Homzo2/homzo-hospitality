@@ -517,51 +517,78 @@ window.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Initialize Flatpickr date pickers for Search Box
-  if (document.getElementById('searchCheckin') && document.getElementById('searchCheckout')) {
-    let searchCheckoutPicker;
-    const searchCheckinPicker = flatpickr("#searchCheckin", {
-      minDate: "today",
-      dateFormat: "Y-m-d",
-      theme: "dark",
-      onChange: function(selectedDates, dateStr, instance) {
-        if (searchCheckoutPicker) {
-          searchCheckoutPicker.set("minDate", dateStr || "today");
-        }
-      }
-    });
+  // Lazy-load Flatpickr only when user interacts with date fields or opens booking modal
+  let flatpickrPromise = null;
+  let flatpickrInitialized = false;
+  window.ensureFlatpickrLoaded = function(triggerEl) {
+    if (flatpickrInitialized && typeof flatpickr !== 'undefined') return Promise.resolve();
+    if (!flatpickrPromise) {
+      flatpickrPromise = new Promise((resolve) => {
+        const loadCss = (href) => {
+          const l = document.createElement('link');
+          l.rel = 'stylesheet';
+          l.href = href;
+          document.head.appendChild(l);
+        };
+        loadCss('https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css');
+        loadCss('https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css');
+        const s = document.createElement('script');
+        s.src = 'https://cdn.jsdelivr.net/npm/flatpickr';
+        s.onload = () => {
+          if (!flatpickrInitialized && typeof flatpickr !== 'undefined') {
+            flatpickrInitialized = true;
+            if (document.getElementById('searchCheckin') && document.getElementById('searchCheckout')) {
+              let searchCheckoutPicker;
+              flatpickr("#searchCheckin", {
+                minDate: "today",
+                dateFormat: "Y-m-d",
+                theme: "dark",
+                onChange: function(selectedDates, dateStr) {
+                  if (searchCheckoutPicker) searchCheckoutPicker.set("minDate", dateStr || "today");
+                }
+              });
+              searchCheckoutPicker = flatpickr("#searchCheckout", {
+                minDate: "today",
+                theme: "dark",
+                dateFormat: "Y-m-d"
+              });
+            }
+            if (document.getElementById('bkCheckin') && document.getElementById('bkCheckout')) {
+              let bkCheckoutPicker;
+              flatpickr("#bkCheckin", {
+                minDate: "today",
+                dateFormat: "Y-m-d",
+                theme: "dark",
+                onChange: function(selectedDates, dateStr) {
+                  if (bkCheckoutPicker) bkCheckoutPicker.set("minDate", dateStr || "today");
+                  updateSmartStayPreview();
+                }
+              });
+              bkCheckoutPicker = flatpickr("#bkCheckout", {
+                minDate: "today",
+                theme: "dark",
+                dateFormat: "Y-m-d",
+                onChange: function() { updateSmartStayPreview(); }
+              });
+            }
+          }
+          if (triggerEl && triggerEl._flatpickr) triggerEl._flatpickr.open();
+          resolve();
+        };
+        s.onerror = () => resolve();
+        document.head.appendChild(s);
+      });
+    }
+    return flatpickrPromise;
+  };
 
-    searchCheckoutPicker = flatpickr("#searchCheckout", {
-      minDate: "today",
-      theme: "dark",
-      dateFormat: "Y-m-d"
-    });
-  }
-
-  // Initialize Flatpickr date pickers for Booking Modal
-  if (document.getElementById('bkCheckin') && document.getElementById('bkCheckout')) {
-    let bkCheckoutPicker;
-    const bkCheckinPicker = flatpickr("#bkCheckin", {
-      minDate: "today",
-      dateFormat: "Y-m-d",
-      theme: "dark",
-      onChange: function(selectedDates, dateStr, instance) {
-        if (bkCheckoutPicker) {
-          bkCheckoutPicker.set("minDate", dateStr || "today");
-        }
-        updateSmartStayPreview();
-      }
-    });
-
-    bkCheckoutPicker = flatpickr("#bkCheckout", {
-      minDate: "today",
-      theme: "dark",
-      dateFormat: "Y-m-d",
-      onChange: function() {
-        updateSmartStayPreview();
-      }
-    });
-  }
+  ['searchCheckin', 'searchCheckout', 'bkCheckin', 'bkCheckout'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('focus', () => window.ensureFlatpickrLoaded(el), { once: true });
+      el.addEventListener('click', () => window.ensureFlatpickrLoaded(el), { once: true });
+    }
+  });
   
   populateSearchCities();
 });
@@ -884,7 +911,31 @@ function performAdvancedFilters() {
   updateSearchResultsMap(filtered);
 }
 
-function updateSearchResultsMap(filtered) {
+let leafletLoadPromise = null;
+function ensureLeafletLoaded() {
+  if (typeof L !== 'undefined') return Promise.resolve();
+  if (!leafletLoadPromise) {
+    leafletLoadPromise = new Promise((resolve) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      link.integrity = 'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=';
+      link.crossOrigin = '';
+      document.head.appendChild(link);
+
+      const script = document.createElement('script');
+      script.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      script.integrity = 'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=';
+      script.crossOrigin = '';
+      script.onload = () => resolve();
+      script.onerror = () => resolve();
+      document.head.appendChild(script);
+    });
+  }
+  return leafletLoadPromise;
+}
+
+async function updateSearchResultsMap(filtered) {
   const mapContainer = document.getElementById('searchMap');
   if (!mapContainer) return;
 
@@ -896,6 +947,8 @@ function updateSearchResultsMap(filtered) {
   }
 
   mapContainer.style.display = 'block';
+  await ensureLeafletLoaded();
+  if (typeof L === 'undefined') return;
 
   let centerLat = 19.0760;
   let centerLng = 72.8777;
@@ -1523,6 +1576,9 @@ function bookProperty(name) {
   }
   
   openModal('bookingModal');
+  if (typeof window.ensureFlatpickrLoaded === 'function') {
+    window.ensureFlatpickrLoaded();
+  }
   updateSmartStayPreview();
 }
 

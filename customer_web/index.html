@@ -213,13 +213,7 @@
   <!-- Icons (non-blocking) -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" media="print" onload="this.media='all'">
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"></noscript>
-  <!-- Flatpickr Datepicker (non-blocking) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css" media="print" onload="this.media='all'">
-  <script src="https://cdn.jsdelivr.net/npm/flatpickr" defer></script>
-  <!-- Leaflet Map (non-blocking) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" media="print" onload="this.media='all'" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+  <!-- Flatpickr & Leaflet are lazy-loaded on demand in client.js for faster initial page load -->
 </head>
 <body>
 
@@ -2104,6 +2098,6 @@ Please guide me professionally on which plans or search steps I should take next
 </div>
 
 <div id="toast-container"></div>
-<script src="client.js?v=6"></script>
+<script src="client.js?v=6" defer></script>
 </body>
 </html>
