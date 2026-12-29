@@ -204,7 +204,10 @@
   }
   </script>
 
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Sora:wght@400;500;600;700;800&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="styles.css?v=6">
   <link rel="stylesheet" href="client.css?v=5">
   <link rel="stylesheet" href="booking_theme.css">
   <!-- Icons (non-blocking) -->
@@ -543,12 +546,12 @@
       <!-- Left Filters Sidebar -->
       <aside class="filter-sidebar">
         <div class="filter-group">
-          <h5><i class="fa-solid fa-sliders"></i> Filters</h5>
+          <h3><i class="fa-solid fa-sliders"></i> Filters</h3>
           <button class="btn btn-ghost btn-sm" id="clearFiltersBtn" style="width:100%; margin-top:8px">Clear All</button>
         </div>
         
         <div class="filter-group">
-          <h5><i class="fa-solid fa-indian-rupee-sign"></i> Max Price</h5>
+          <h3><i class="fa-solid fa-indian-rupee-sign"></i> Max Price</h3>
           <input type="range" id="priceFilterSlider" min="500" max="20000" step="500" value="20000" style="width:100%">
           <div class="price-slider-info">
             <span>₹500</span>
@@ -557,7 +560,7 @@
         </div>
         
         <div class="filter-group">
-          <h5><i class="fa-solid fa-house-chimney"></i> Stay Type</h5>
+          <h3><i class="fa-solid fa-house-chimney"></i> Stay Type</h3>
           <label class="filter-checkbox-label">
             <input type="checkbox" class="stay-type-chk" value="students"> Students
           </label>
@@ -579,7 +582,7 @@
         </div>
         
         <div class="filter-group">
-          <h5><i class="fa-solid fa-wifi"></i> Amenities</h5>
+          <h3><i class="fa-solid fa-wifi"></i> Amenities</h3>
           <label class="filter-checkbox-label">
             <input type="checkbox" class="amenity-chk" value="wifi"> Free Wi-Fi
           </label>
@@ -664,22 +667,22 @@
     <div class="why-grid">
       <div class="why-card">
         <div class="why-icon" style="background: rgba(217,119,6,0.12); color: var(--primary);"><i class="fa-solid fa-shield-halved"></i></div>
-        <h4>Verified Stays</h4>
+        <h3>Verified Stays</h3>
         <p>Properties go through Homzo's comprehensive onboarding, hygiene checklist, and quality standards.</p>
       </div>
       <div class="why-card">
         <div class="why-icon" style="background: rgba(147,51,234,0.12); color: #9333ea;"><i class="fa-solid fa-bolt"></i></div>
-        <h4>Consistent Experience</h4>
+        <h3>Consistent Experience</h3>
         <p>Uniform comfort with fresh linens, sanitized washrooms, and high-speed Wi-Fi across all stays.</p>
       </div>
       <div class="why-card">
         <div class="why-icon" style="background: rgba(37,99,235,0.12); color: #2563eb;"><i class="fa-solid fa-headset"></i></div>
-        <h4>24/7 Guest Support</h4>
+        <h3>24/7 Guest Support</h3>
         <p>Instant support throughout your stay via phone, WhatsApp, or concierge whenever you need help.</p>
       </div>
       <div class="why-card">
         <div class="why-icon" style="background: rgba(22,163,74,0.12); color: #16a34a;"><i class="fa-solid fa-indian-rupee-sign"></i></div>
-        <h4>Transparent Pricing</h4>
+        <h3>Transparent Pricing</h3>
         <p>Honest, all-inclusive rates with zero hidden charges or surprise check-in fees. What you see is what you pay.</p>
       </div>
     </div>
@@ -945,7 +948,7 @@
         </div>
       </div>
       <div class="footer-links">
-        <h5>Company</h5>
+        <h3>Company</h3>
         <ul>
           <li><a href="about.html">About Us</a></li>
           <li><a href="support.html">Support</a></li>
@@ -955,7 +958,7 @@
         </ul>
       </div>
       <div class="footer-links">
-        <h5>Policies & Safety</h5>
+        <h3>Policies & Safety</h3>
         <ul>
           <li><a href="guest-policy.html">Guest Policy</a></li>
           <li><a href="trust-and-safety.html">Trust & Safety</a></li>
@@ -965,7 +968,7 @@
         </ul>
       </div>
       <div class="footer-links">
-        <h5>Partner With Us</h5>
+        <h3>Partner With Us</h3>
         <ul>
           <li><a href="advertise-your-homes.html">Partner With Homzo</a></li>
           <li><a href="homzo-frames.html">Homzo Frames</a></li>

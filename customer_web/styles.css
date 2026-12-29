@@ -2,7 +2,7 @@
    HOMZO - Shared Hospitality Design System (Holiday Inn / IHG Inspired)
    ================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Sora:wght@400;500;600;700;800&display=swap');
+/* Google Fonts loaded non-blocking via <link> in HTML */
 
 /* ── CSS Variables ── */
 :root {
@@ -27,7 +27,7 @@
   /* Typography Colors (High contrast, easy readability) */
   --text-primary:   #0F172A; /* Deep slate */
   --text-secondary: #475569; /* Slate gray */
-  --text-muted:     #94A3B8;
+  --text-muted:     #64748B;
 
   /* System Feedback Colors */
   --success:        #16A34A;
