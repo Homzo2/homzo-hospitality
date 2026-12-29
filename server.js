@@ -1212,10 +1212,13 @@ function parseCookies(req) {
 function setAuthCookies(res, token, email, rawPassword) {
   const maskedHash = '################' + hashPassword(String(rawPassword || 'masked')).substring(0, 16);
   const maxAge = 7 * 24 * 60 * 60; // 7 days
+  const reqObj = res.req;
+  const isHttps = Boolean(reqObj && (reqObj.secure || reqObj.headers['x-forwarded-proto'] === 'https'));
+  const secureFlag = isHttps ? '; Secure' : '';
   res.setHeader('Set-Cookie', [
-    `homzo_auth_session=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAge}; SameSite=Lax`,
-    `homzo_cred_mask=${encodeURIComponent(maskedHash)}; Path=/; Max-Age=${maxAge}; SameSite=Lax`,
-    `homzo_user_email=${encodeURIComponent(email)}; Path=/; Max-Age=${maxAge}; SameSite=Lax`
+    `homzo_auth_session=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secureFlag}`,
+    `homzo_cred_mask=${encodeURIComponent(maskedHash)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secureFlag}`,
+    `homzo_user_email=${encodeURIComponent(email)}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secureFlag}`
   ]);
   return maskedHash;
 }
