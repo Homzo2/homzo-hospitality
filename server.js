@@ -380,8 +380,8 @@ const staticAssetOptions = {
 };
 
 app.use('/', express.static(path.join(__dirname, 'customer_web'), staticAssetOptions));
-app.use('/admin_console', express.static(path.join(__dirname, 'admin_console'), staticAssetOptions));
-app.use('/management_console', express.static(path.join(__dirname, 'management_console'), staticAssetOptions));
+app.use('/admin_console', (req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); next(); }, express.static(path.join(__dirname, 'admin_console'), staticAssetOptions));
+app.use('/management_console', (req, res, next) => { res.setHeader('X-Robots-Tag', 'noindex, nofollow'); next(); }, express.static(path.join(__dirname, 'management_console'), staticAssetOptions));
 
 // Protect uploaded KYC documents, employee docs, and resumes from public access.
 // Only files explicitly referenced as public property photos (cover/gallery/room photos) are served publicly.
@@ -4866,30 +4866,71 @@ app.get('/careers/job/:id', (req, res) => {
   res.sendFile(path.resolve(__dirname, 'customer_web', 'job-details.html'));
 });
 
-// ─── DYNAMIC SITEMAP FOR SEO ───
+// ─── SEO ROBOTS.TXT & DYNAMIC SITEMAP ───
+app.get('/robots.txt', (req, res) => {
+  const host = String(req.get('host') || '');
+  const isProd = host.includes('homzo.co.in');
+  const baseUrl = isProd ? 'https://homzo.co.in' : `${req.protocol}://${host}`;
+  const content = [
+    'User-agent: *',
+    'Allow: /',
+    'Disallow: /admin_console/',
+    'Disallow: /management_console/',
+    'Disallow: /api/',
+    'Disallow: /uploads/',
+    'Disallow: /Login/',
+    'Disallow: /whatsapp-qr.html',
+    'Disallow: /color.html',
+    'Disallow: /guest-policy.html',
+    'Disallow: /homzo-guest-policy.html',
+    'Disallow: /responsible-disclosure.html',
+    'Disallow: /homzo-responsible-disclosure.html',
+    '',
+    `Sitemap: ${baseUrl}/sitemap.xml`,
+    ''
+  ].join('\n');
+  res.type('text/plain').send(content);
+});
+
 app.get('/sitemap.xml', (req, res) => {
-  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  const host = String(req.get('host') || '');
+  const isProd = host.includes('homzo.co.in');
+  const baseUrl = isProd ? 'https://homzo.co.in' : `${req.protocol}://${host}`;
+  const today = new Date().toISOString().split('T')[0];
+
   let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
   xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
-  
-  // Static URLs
-  const staticUrls = ['', '/about.html', '/support.html', '/careers'];
-  staticUrls.forEach(u => {
-    xml += `  <url>\n    <loc>${baseUrl}${u}</loc>\n    <changefreq>daily</changefreq>\n    <priority>0.8</priority>\n  </url>\n`;
+
+  // Core public URLs with explicit priority & changefreq mapping
+  const staticUrls = [
+    { path: '/', changefreq: 'daily', priority: '1.0' },
+    { path: '/about.html', changefreq: 'weekly', priority: '0.9' },
+    { path: '/advertise-your-homes.html', changefreq: 'weekly', priority: '0.9' },
+    { path: '/official-homzo-blog.html', changefreq: 'daily', priority: '0.8' },
+    { path: '/careers', changefreq: 'daily', priority: '0.8' },
+    { path: '/support.html', changefreq: 'weekly', priority: '0.7' },
+    { path: '/investor-relations.html', changefreq: 'monthly', priority: '0.7' },
+    { path: '/homzo-circle.html', changefreq: 'weekly', priority: '0.7' },
+    { path: '/trust-and-safety.html', changefreq: 'monthly', priority: '0.7' },
+    { path: '/homzo-frames.html', changefreq: 'weekly', priority: '0.6' }
+  ];
+
+  staticUrls.forEach(entry => {
+    xml += `  <url>\n    <loc>${baseUrl}${entry.path}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>\n`;
   });
-  
-  // Job URLs
+
+  // Dynamic open Job URLs
   try {
     const jobs = readExcelDb(jobsDbPath);
     jobs.forEach(job => {
       if (job.Status === 'Open' || job.Status === 'Urgent Hiring') {
-        xml += `  <url>\n    <loc>${baseUrl}/careers/job/${job.ID}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>\n  </url>\n`;
+        xml += `  <url>\n    <loc>${baseUrl}/careers/job/${job.ID}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.6</priority>\n  </url>\n`;
       }
     });
   } catch (err) {
     console.error('Sitemap generation failed:', err);
   }
-  
+
   xml += '</urlset>';
   res.header('Content-Type', 'application/xml');
   res.send(xml);
