@@ -602,10 +602,17 @@ async function populateSearchCities() {
     if (!res.ok) throw new Error('Failed to fetch properties');
     const properties = await res.json();
     
-    const cities = [...new Set(properties.map(p => p.Location || ''))]
-      .map(city => city.trim())
-      .filter(city => city !== '')
-      .sort((a, b) => a.localeCompare(b));
+    // Read lowercase `location` returned by /api/properties (fallback to Location/city)
+    const cityMap = new Map();
+    properties.forEach(p => {
+      const raw = String(p.location || p.Location || p.city || '').trim();
+      if (!raw || raw.toLowerCase() === 'n/a' || raw.toLowerCase() === 'india') return;
+      const cleanCity = raw.split(',')[0].trim();
+      if (cleanCity && !cityMap.has(cleanCity.toLowerCase())) {
+        cityMap.set(cleanCity.toLowerCase(), cleanCity);
+      }
+    });
+    const cities = Array.from(cityMap.values()).sort((a, b) => a.localeCompare(b));
     
     searchLocationSelect.innerHTML = '<option value="">Select City</option>';
     
@@ -1183,7 +1190,12 @@ async function updateSmartStayPreview() {
     if (q.housekeepingCharge > 0) extras.push(`Housekeeping ₹${q.housekeepingCharge.toLocaleString()}`);
     if (q.extraServiceCharge > 0) extras.push(`Services ₹${q.extraServiceCharge.toLocaleString()}`);
     if (extras.length > 0) lines.push(`Includes: ${extras.join(' • ')}`);
-    lines.push(`Est. Total (incl. 18% GST + 5% Service): <strong style="color:#e29e25;">₹${q.total.toLocaleString()}</strong>`);
+    const halfGst = q.cgstRatePercent !== undefined ? q.cgstRatePercent : (q.subtotal > 7500 ? 9 : 6);
+    const totalGstPct = q.gstRatePercent !== undefined ? q.gstRatePercent : (halfGst * 2);
+    const cgstAmt = q.cgst !== undefined ? q.cgst : Math.round(q.subtotal * (halfGst / 100));
+    const sgstAmt = q.sgst !== undefined ? q.sgst : Math.round(q.subtotal * (halfGst / 100));
+    lines.push(`Tax: CGST (${halfGst}%) ₹${cgstAmt.toLocaleString()} + SGST (${halfGst}%) ₹${sgstAmt.toLocaleString()} = <strong>${totalGstPct}% GST</strong>`);
+    lines.push(`Est. Total (incl. ${totalGstPct}% GST + 5% Service): <strong style="color:#e29e25;">₹${q.total.toLocaleString()}</strong>`);
     if (!q.stayEligible) {
       lines.push(`<span style="color:#f87171;">Note: This property requires ${q.minStay}–${q.maxStay} nights.</span>`);
     }
@@ -1269,15 +1281,58 @@ if (confirmBookBtnEl) {
     }
 
     const days = quote ? quote.nights : Math.max(1, Math.round((new Date(checkout) - new Date(checkin)) / (1000 * 60 * 60 * 24)));
-    const subtotal = quote ? quote.subtotal : (2500 * days);
-    const gst = quote ? quote.gst : Math.round(subtotal * 0.18);
+    const baseRate = quote ? quote.baseRate : 2500;
+    const roomSubtotal = quote ? quote.roomSubtotal : (baseRate * days);
+    const mealCharge = quote ? (quote.mealCharge || 0) : 0;
+    const housekeepingCharge = quote ? (quote.housekeepingCharge || 0) : 0;
+    const extraServiceCharge = quote ? (quote.extraServiceCharge || 0) : 0;
+    const discountAmount = quote ? (quote.discountAmount || 0) : 0;
+    const subtotal = quote ? quote.subtotal : (roomSubtotal + mealCharge + housekeepingCharge + extraServiceCharge);
+    const halfGstPct = quote && quote.cgstRatePercent !== undefined ? quote.cgstRatePercent : (subtotal > 7500 ? 9 : 6);
+    const cgst = quote && quote.cgst !== undefined ? quote.cgst : Math.round(subtotal * (halfGstPct / 100));
+    const sgst = quote && quote.sgst !== undefined ? quote.sgst : Math.round(subtotal * (halfGstPct / 100));
+    const gst = quote ? quote.gst : (cgst + sgst);
     const serviceCharge = quote ? quote.serviceCharge : Math.round(subtotal * 0.05);
     const total = quote ? quote.total : (subtotal + gst + serviceCharge);
 
     document.getElementById('paySummaryProp').textContent = quote ? `${property} (${quote.modeLabel})` : property;
     document.getElementById('paySummaryDates').textContent = `${checkin} to ${checkout} (${days} night(s))`;
+    const roomLabelEl = document.getElementById('paySummaryRoomLabel');
+    const roomAmtEl = document.getElementById('paySummaryRoomAmt');
+    if (roomLabelEl) roomLabelEl.textContent = `Room Charges (₹${baseRate.toLocaleString()} × ${days}n)`;
+    if (roomAmtEl) roomAmtEl.textContent = `₹${roomSubtotal.toLocaleString()}`;
+
+    const extrasWrap = document.getElementById('paySummaryExtrasWrap');
+    if (extrasWrap) {
+      const extraRows = [];
+      if (mealCharge > 0) extraRows.push(`<div class="payment-summary-row"><span>Meal Charges</span><span>₹${mealCharge.toLocaleString()}</span></div>`);
+      if (housekeepingCharge > 0) extraRows.push(`<div class="payment-summary-row"><span>Housekeeping Charges</span><span>₹${housekeepingCharge.toLocaleString()}</span></div>`);
+      if (extraServiceCharge > 0) extraRows.push(`<div class="payment-summary-row"><span>Extra Service Charges</span><span>₹${extraServiceCharge.toLocaleString()}</span></div>`);
+      extrasWrap.innerHTML = extraRows.join('');
+    }
+
+    const discRow = document.getElementById('paySummaryDiscountRow');
+    const discEl = document.getElementById('paySummaryDiscount');
+    if (discRow && discEl) {
+      if (discountAmount > 0) {
+        discRow.style.display = 'flex';
+        discEl.textContent = `-₹${discountAmount.toLocaleString()}`;
+      } else {
+        discRow.style.display = 'none';
+      }
+    }
+
     document.getElementById('paySummarySub').textContent = `₹${subtotal.toLocaleString()}`;
-    document.getElementById('paySummaryFees').textContent = `₹${(gst + serviceCharge).toLocaleString()}`;
+    const cgstLbl = document.getElementById('paySummaryCgstLabel');
+    const cgstEl = document.getElementById('paySummaryCgst');
+    const sgstLbl = document.getElementById('paySummarySgstLabel');
+    const sgstEl = document.getElementById('paySummarySgst');
+    const srvEl = document.getElementById('paySummaryService');
+    if (cgstLbl) cgstLbl.textContent = `CGST (${halfGstPct}%)`;
+    if (cgstEl) cgstEl.textContent = `₹${cgst.toLocaleString()}`;
+    if (sgstLbl) sgstLbl.textContent = `SGST (${halfGstPct}%)`;
+    if (sgstEl) sgstEl.textContent = `₹${sgst.toLocaleString()}`;
+    if (srvEl) srvEl.textContent = `₹${serviceCharge.toLocaleString()}`;
     document.getElementById('paySummaryTotal').textContent = `₹${total.toLocaleString()}`;
     
     closeModal('bookingModal');

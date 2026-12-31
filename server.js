@@ -3894,7 +3894,12 @@ function calculateSmartStayQuote({ propertyName, checkin, checkout, guestType, p
   const extraServiceCharge = (isLive && packageApplied) ? (parseInt(pkg.Extra_Service_Charge, 10) || 0) : 0;
 
   const subtotal = totalRoomBase + mealCharge + housekeepingCharge + extraServiceCharge;
-  const gst = Math.round(subtotal * 0.18);
+  // 2-tier GST slab: ₹1–₹7,500 => CGST 6% + SGST 6% (12%); > ₹7,500 => CGST 9% + SGST 9% (18%)
+  const halfGstPercent = subtotal > 7500 ? 9 : 6;
+  const gstRatePercent = halfGstPercent * 2;
+  const cgst = Math.round(subtotal * (halfGstPercent / 100));
+  const sgst = Math.round(subtotal * (halfGstPercent / 100));
+  const gst = cgst + sgst;
   const serviceCharge = Math.round(subtotal * 0.05);
   const total = subtotal + gst + serviceCharge;
 
@@ -3922,6 +3927,11 @@ function calculateSmartStayQuote({ propertyName, checkin, checkout, guestType, p
     housekeepingCharge,
     extraServiceCharge,
     subtotal,
+    cgst,
+    sgst,
+    cgstRatePercent: halfGstPercent,
+    sgstRatePercent: halfGstPercent,
+    gstRatePercent,
     gst,
     serviceCharge,
     total,
@@ -3946,6 +3956,11 @@ function calculateInvoiceDetails(client) {
     quantity: quote.quantity,
     quantityUnit: quote.quantityUnit,
     subtotal: quote.subtotal,
+    cgst: quote.cgst,
+    sgst: quote.sgst,
+    cgstRatePercent: quote.cgstRatePercent,
+    sgstRatePercent: quote.sgstRatePercent,
+    gstRatePercent: quote.gstRatePercent,
     gst: quote.gst,
     serviceCharge: quote.serviceCharge,
     total: quote.total,
@@ -4206,8 +4221,8 @@ app.post('/api/guests', (req, res) => {
       ? `Homzo Booking Received - Pending Payment Verification - BKG${1000 + newId}`
       : `Homzo Booking Confirmation & Invoice - BKG${1000 + newId}`;
     const guestBody = isPending
-      ? `Hello ${name},\n\nYour booking with Homzo Hospitality has been received and is pending payment verification.\n\nOnce we verify your UPI transaction (UTR Ref: ${transactionRef}), we will confirm your booking.\n\nBooking Details:\n- Booking ID: BKG${1000 + newId}\n- Property: ${newClient.Property}\n- Check-In: ${newClient.Check_In}\n- Check-Out: ${newClient.Check_Out}\n- Date of Birth: ${newClient.DOB}\n- Persons: ${newClient.Persons}\n- Special Requests: ${newClient.Notes || 'None'}\n\nINVOICE DETAILS:\n- Room Rate: ${invoice.rateText}\n- Duration: ${invoice.quantity} ${invoice.quantityUnit}\n- Room Subtotal: ₹${invoice.subtotal.toLocaleString()}\n- GST (18%): ₹${invoice.gst.toLocaleString()}\n- Service Charge (5%): ₹${invoice.serviceCharge.toLocaleString()}\n- Total Amount: ₹${invoice.total.toLocaleString()}\n\nThank you for choosing Homzo!\n\nBest Regards,\nHomzo Support Team`
-      : `Hello ${name},\n\nYour booking with Homzo Hospitality has been confirmed!\n\nBooking Details:\n- Booking ID: BKG${1000 + newId}\n- Property: ${newClient.Property}\n- Check-In: ${newClient.Check_In}\n- Check-Out: ${newClient.Check_Out}\n- Date of Birth: ${newClient.DOB}\n- Persons: ${newClient.Persons}\n- Special Requests: ${newClient.Notes || 'None'}\n\nINVOICE DETAILS:\n- Room Rate: ${invoice.rateText}\n- Duration: ${invoice.quantity} ${invoice.quantityUnit}\n- Room Subtotal: ₹${invoice.subtotal.toLocaleString()}\n- GST (18%): ₹${invoice.gst.toLocaleString()}\n- Service Charge (5%): ₹${invoice.serviceCharge.toLocaleString()}\n- Total Amount Due: ₹${invoice.total.toLocaleString()}\n\nThank you for choosing Homzo!\n\nBest Regards,\nHomzo Support Team`;
+      ? `Hello ${name},\n\nYour booking with Homzo Hospitality has been received and is pending payment verification.\n\nOnce we verify your UPI transaction (UTR Ref: ${transactionRef}), we will confirm your booking.\n\nBooking Details:\n- Booking ID: BKG${1000 + newId}\n- Property: ${newClient.Property}\n- Check-In: ${newClient.Check_In}\n- Check-Out: ${newClient.Check_Out}\n- Date of Birth: ${newClient.DOB}\n- Persons: ${newClient.Persons}\n- Special Requests: ${newClient.Notes || 'None'}\n\nINVOICE DETAILS:\n- Room Rate: ${invoice.rateText}\n- Duration: ${invoice.quantity} ${invoice.quantityUnit}\n- Room Subtotal: ₹${invoice.subtotal.toLocaleString()}\n- CGST (${invoice.cgstRatePercent}%): ₹${invoice.cgst.toLocaleString()}\n- SGST (${invoice.sgstRatePercent}%): ₹${invoice.sgst.toLocaleString()}\n- Total GST (${invoice.gstRatePercent}%): ₹${invoice.gst.toLocaleString()}\n- Service Charge (5%): ₹${invoice.serviceCharge.toLocaleString()}\n- Total Amount: ₹${invoice.total.toLocaleString()}\n\nThank you for choosing Homzo!\n\nBest Regards,\nHomzo Support Team`
+      : `Hello ${name},\n\nYour booking with Homzo Hospitality has been confirmed!\n\nBooking Details:\n- Booking ID: BKG${1000 + newId}\n- Property: ${newClient.Property}\n- Check-In: ${newClient.Check_In}\n- Check-Out: ${newClient.Check_Out}\n- Date of Birth: ${newClient.DOB}\n- Persons: ${newClient.Persons}\n- Special Requests: ${newClient.Notes || 'None'}\n\nINVOICE DETAILS:\n- Room Rate: ${invoice.rateText}\n- Duration: ${invoice.quantity} ${invoice.quantityUnit}\n- Room Subtotal: ₹${invoice.subtotal.toLocaleString()}\n- CGST (${invoice.cgstRatePercent}%): ₹${invoice.cgst.toLocaleString()}\n- SGST (${invoice.sgstRatePercent}%): ₹${invoice.sgst.toLocaleString()}\n- Total GST (${invoice.gstRatePercent}%): ₹${invoice.gst.toLocaleString()}\n- Service Charge (5%): ₹${invoice.serviceCharge.toLocaleString()}\n- Total Amount Due: ₹${invoice.total.toLocaleString()}\n\nThank you for choosing Homzo!\n\nBest Regards,\nHomzo Support Team`;
     
     sendMailHelper(email, guestSubject, guestBody);
     sendSMSHelper(phone || 'N/A', isPending 
@@ -4220,7 +4235,7 @@ app.post('/api/guests', (req, res) => {
     const adminSubject = isPending
       ? `NEW PENDING UPI BOOKING - UTR: ${transactionRef} - BKG${1000 + newId}`
       : `New Booking & Invoice Generated - BKG${1000 + newId}`;
-    const adminBody = `Hello Admin,\n\nA new booking has been made on the Homzo Platform:\n\nBooking Details:\n- Guest: ${name} (${email}, ${phone})\n- Property: ${newClient.Property}\n- Check-In: ${newClient.Check_In}\n- Check-Out: ${newClient.Check_Out}\n- DOB: ${newClient.DOB}\n- Persons: ${newClient.Persons}\n- Special Requests: ${newClient.Notes || 'None'}\n- Payment Status: ${paymentStatus || 'Unpaid'}\n- UPI Ref (UTR): ${transactionRef || 'N/A'}\n\nINVOICE SUMMARY:\n- Subtotal: ₹${invoice.subtotal.toLocaleString()}\n- GST (18%): ₹${invoice.gst.toLocaleString()}\n- Service Charge (5%): ₹${invoice.serviceCharge.toLocaleString()}\n- Total Amount: ₹${invoice.total.toLocaleString()}\n\nPlease verify this UPI payment and approve/confirm it in the admin panel.`;
+    const adminBody = `Hello Admin,\n\nA new booking has been made on the Homzo Platform:\n\nBooking Details:\n- Guest: ${name} (${email}, ${phone})\n- Property: ${newClient.Property}\n- Check-In: ${newClient.Check_In}\n- Check-Out: ${newClient.Check_Out}\n- DOB: ${newClient.DOB}\n- Persons: ${newClient.Persons}\n- Special Requests: ${newClient.Notes || 'None'}\n- Payment Status: ${paymentStatus || 'Unpaid'}\n- UPI Ref (UTR): ${transactionRef || 'N/A'}\n\nINVOICE SUMMARY:\n- Subtotal: ₹${invoice.subtotal.toLocaleString()}\n- CGST (${invoice.cgstRatePercent}%): ₹${invoice.cgst.toLocaleString()}\n- SGST (${invoice.sgstRatePercent}%): ₹${invoice.sgst.toLocaleString()}\n- Total GST (${invoice.gstRatePercent}%): ₹${invoice.gst.toLocaleString()}\n- Service Charge (5%): ₹${invoice.serviceCharge.toLocaleString()}\n- Total Amount: ₹${invoice.total.toLocaleString()}\n\nPlease verify this UPI payment and approve/confirm it in the admin panel.`;
     
     sendMailHelper('admin@homzo.in', adminSubject, adminBody);
 
@@ -4331,7 +4346,7 @@ app.post('/api/admin/bookings/:id/invoice', authenticateToken, requireRole('supe
   const invoice = calculateInvoiceDetails(client);
 
   const subject = `Invoice for Booking BKG${1000 + client.ID} - Homzo Hospitality`;
-  const body = `Hello ${client.Name},\n\nPlease find the invoice details for your stay at ${client.Property || 'Homzo Property'}:\n\nINVOICE DETAILS:\n- Booking ID: BKG${1000 + client.ID}\n- Check-In: ${parseExcelDate(client.Check_In)}\n- Check-Out: ${parseExcelDate(client.Check_Out)}\n- Duration: ${invoice.quantity} ${invoice.quantityUnit}\n- Room Rate: ${invoice.rateText}\n\nCHARGES BREAKDOWN:\n- Room Subtotal: ₹${invoice.subtotal.toLocaleString()}\n- GST (18%): ₹${invoice.gst.toLocaleString()}\n- Service Charge (5%): ₹${invoice.serviceCharge.toLocaleString()}\n- Total Amount Due: ₹${invoice.total.toLocaleString()}\n\nPayment Status: Pending / Auto-charge\n\nThank you for booking with us!\n\nBest Regards,\nHomzo Accounts Team`;
+  const body = `Hello ${client.Name},\n\nPlease find the invoice details for your stay at ${client.Property || 'Homzo Property'}:\n\nINVOICE DETAILS:\n- Booking ID: BKG${1000 + client.ID}\n- Check-In: ${parseExcelDate(client.Check_In)}\n- Check-Out: ${parseExcelDate(client.Check_Out)}\n- Duration: ${invoice.quantity} ${invoice.quantityUnit}\n- Room Rate: ${invoice.rateText}\n\nCHARGES BREAKDOWN:\n- Room Subtotal: ₹${invoice.subtotal.toLocaleString()}\n- CGST (${invoice.cgstRatePercent}%): ₹${invoice.cgst.toLocaleString()}\n- SGST (${invoice.sgstRatePercent}%): ₹${invoice.sgst.toLocaleString()}\n- Total GST (${invoice.gstRatePercent}%): ₹${invoice.gst.toLocaleString()}\n- Service Charge (5%): ₹${invoice.serviceCharge.toLocaleString()}\n- Total Amount Due: ₹${invoice.total.toLocaleString()}\n\nPayment Status: Pending / Auto-charge\n\nThank you for booking with us!\n\nBest Regards,\nHomzo Accounts Team`;
 
   sendMailHelper(client.Email, subject, body);
 
